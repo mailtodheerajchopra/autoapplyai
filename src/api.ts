@@ -171,6 +171,22 @@ export const api = {
     });
   },
 
+  /** Request a password-reset code by email. Always resolves generically. */
+  async forgotPassword(email: string): Promise<{ sent: boolean; emailConfigured: boolean; expiresAt?: string; resetCode?: string }> {
+    return fetchWithAuth('/api/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    });
+  },
+
+  /** Complete a password reset with the emailed code. */
+  async resetPassword(email: string, code: string, newPassword: string): Promise<{ success: boolean; persisted?: boolean }> {
+    return fetchWithAuth('/api/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify({ email, code, newPassword }),
+    });
+  },
+
   logout(): void {
     setStoredToken(null);
   },

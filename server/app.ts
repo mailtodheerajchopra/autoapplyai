@@ -16,6 +16,11 @@ const __dirname = path.dirname(__filename);
 export function createApp(options?: { spaFallback?: boolean }): express.Express {
   const app = express();
 
+  // Behind Vercel/any reverse proxy, trust the first hop so req.ip is the real
+  // client address (rate limiting depends on it). `1`, not `true`, so a client
+  // cannot spoof X-Forwarded-For chains.
+  app.set('trust proxy', 1);
+
   // Block all request handling until the database snapshot is hydrated —
   // a cold-started serverless instance must not serve stale seed data.
   app.use((_req, _res, next) => {

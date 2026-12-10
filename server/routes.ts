@@ -15,6 +15,8 @@ import {
 } from './discovery.js';
 import { analyzeJobDescription } from './jd.js';
 import { isEmail, requireFields } from './validation.js';
+import { sendOtpEmail, sendPasswordResetEmail, emailProviderConfigured } from './email.js';
+import { rateLimit } from './rateLimit.js';
 import { JobPosting, WorkdayApplication, ResumeDocument, WorkdayCredentialAccount } from './types.js';
 import {
   getAuthSecret,
@@ -70,7 +72,15 @@ apiRouter.post('/cron/discovery-sweep', async (req: Request, res: Response) => {
 // Authentication & Session Endpoints
 // ==========================================
 
-apiRouter.post('/auth/register', async (req: Request, res: Response) => {
+// Per-IP brute-force protection on credential endpoints (in addition to the
+// global /api limiter). Skipped under NODE_ENV=test so the suite can create
+// users freely; the limiter's own contract is covered by tests/rate-limit.test.ts.
+const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 20 });
+const registerLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 10 });
+const forgotLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 5 });
+const resetLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 10 });
+
+apiRouter.post('/auth/register', registerLimiter, async (req: Request, res: Response) => {
   // Security: self-registration always creates candidates. Admin grants
   // happen out-of-band, never via the register payload.
   const { email, name, password, roleIntent } = req.body as { email: string; name: string; password: string; roleIntent?: string };
@@ -120,7 +130,7 @@ apiRouter.post('/auth/register', async (req: Request, res: Response) => {
   });
 });
 
-apiRouter.post('/auth/login', (req: Request, res: Response) => {
+apiRouter.post('/auth/login', loginLimiter, (req: Request, res: Response) => {
   const { email, password } = req.body;
   if (!email || !password) {
     res.status(400).json({ error: 'Email and password are required' });
@@ -450,6 +460,67 @@ apiRouter.post('/auth/change-password', authMiddleware, async (req: Request, res
   res.json({ success: true, persisted });
 });
 
+// ── Password reset (email code) ─────────────────────────────────────────────
+// Always answers generically so the endpoint cannot be used to enumerate which
+// addresses have accounts. The code is delivered by email (Resend); in non-prod
+// it is also returned in the response to make local testing painless.
+apiRouter.post('/auth/forgot-password', forgotLimiter, async (req: Request, res: Response) => {
+  const email = typeof req.body?.email === 'string' ? req.body.email.trim() : '';
+  const expose = process.env.NODE_ENV !== 'production';
+  const emailConfigured = emailProviderConfigured();
+
+  let resetCode: string | undefined;
+  let expiresAt: string | undefined;
+
+  if (email && isEmail(email)) {
+    const reset = await db.createPasswordResetCode(email);
+    if (reset) {
+      resetCode = reset.code;
+      expiresAt = reset.expiresAt;
+      await sendPasswordResetEmail(email, reset.code);
+      db.addAuditLog({
+        userId: db.findUserByEmail(email)!.id,
+        timestamp: new Date().toISOString(),
+        category: 'security',
+        action: 'PASSWORD_RESET_REQUESTED',
+        details: `Password reset code issued for ${email}.`,
+        severity: 'info',
+      });
+    }
+  }
+
+  res.json({
+    sent: true, // generic — never reveals whether the account exists
+    emailConfigured,
+    ...(expiresAt ? { expiresAt } : {}),
+    ...(expose && resetCode ? { resetCode } : {}),
+  });
+});
+
+apiRouter.post('/auth/reset-password', resetLimiter, async (req: Request, res: Response) => {
+  const { email, code, newPassword } = req.body as { email?: string; code?: string; newPassword?: string };
+  const missing = requireFields(req.body, ['email', 'code', 'newPassword']);
+  if (missing) { res.status(400).json({ error: missing }); return; }
+  if (!isEmail(email!)) { res.status(400).json({ error: 'Invalid email' }); return; }
+
+  const result = await db.resetPasswordWithCode(email!, code!, newPassword!);
+  if (!result.ok) {
+    res.status(400).json({ error: result.error });
+    return;
+  }
+  // Auth-critical write: flush durably before confirming (mirrors registration).
+  const persisted = await db.flush();
+  db.addAuditLog({
+    userId: db.findUserByEmail(email!)!.id,
+    timestamp: new Date().toISOString(),
+    category: 'security',
+    action: 'PASSWORD_RESET_COMPLETED',
+    details: `Password reset completed for ${email}.`,
+    severity: 'success',
+  });
+  res.json({ success: true, persisted });
+});
+
 apiRouter.post('/auth/update-role', authMiddleware, (req: Request, res: Response) => {  // Admin-only: a candidate must never be able to promote themselves here.
   if (req.user!.role !== 'admin') {
     res.status(403).json({ error: 'Only admins can change roles' });
@@ -732,7 +803,7 @@ apiRouter.put('/employee/me', authMiddleware, (req: Request, res: Response) => {
 });
 
 // Corporate email ownership verification (OTP)
-apiRouter.post('/employee/verify-corporate-email', authMiddleware, (req: Request, res: Response) => {
+apiRouter.post('/employee/verify-corporate-email', authMiddleware, async (req: Request, res: Response) => {
   const userId = req.user!.id;
   const profile = db.getEmployeeProfile(userId);
   if (!profile || !profile.corporateEmail) {
@@ -742,16 +813,17 @@ apiRouter.post('/employee/verify-corporate-email', authMiddleware, (req: Request
   const code = String(Math.floor(100000 + Math.random() * 900000));
   const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
   void db.setSystemSecret(`emp_otp_${userId}`, JSON.stringify({ code, expiresAt, email: profile.corporateEmail }));
+  const delivery = await sendOtpEmail(profile.corporateEmail, code, 'corporate email verification');
   db.addAuditLog({
     userId,
     timestamp: new Date().toISOString(),
     category: 'security',
     action: 'CORPORATE_EMAIL_OTP_SENT',
-    details: `Corporate email OTP dispatched to ${profile.corporateEmail}.`,
-    severity: 'info',
+    details: `Corporate email OTP ${delivery.sent ? 'emailed' : 'generated (email not delivered)'} for ${profile.corporateEmail}.`,
+    severity: delivery.sent ? 'info' : 'warn',
   });
   const expose = process.env.NODE_ENV !== 'production';
-  res.json({ sent: true, expiresAt, ...(expose ? { verificationCode: code } : {}) });
+  res.json({ sent: true, emailSent: delivery.sent, expiresAt, ...(expose ? { verificationCode: code } : {}) });
 });
 
 apiRouter.post('/employee/verify-corporate-email/confirm', authMiddleware, async (req: Request, res: Response) => {
@@ -1123,12 +1195,13 @@ apiRouter.post('/verification/employment/:id/consent/withdraw', authMiddleware, 
   res.json(ev);
 });
 
-apiRouter.post('/verification/employment/:id/email-otp', authMiddleware, (req: Request, res: Response) => {
+apiRouter.post('/verification/employment/:id/email-otp', authMiddleware, async (req: Request, res: Response) => {
   const r = db.sendEmploymentEmailOtp(req.params.id, req.user!.id);
   if (!r) { res.status(400).json({ error: 'Unable to send OTP' }); return; }
-  db.addAuditLog({ userId: req.user!.id, timestamp: new Date().toISOString(), category: 'verification', action: 'EMPLOYMENT_EMAIL_OTP_SENT', details: `OTP sent to ${r.email}.`, severity: 'info' });
+  const delivery = await sendOtpEmail(r.email, r.code, 'employment verification');
+  db.addAuditLog({ userId: req.user!.id, timestamp: new Date().toISOString(), category: 'verification', action: 'EMPLOYMENT_EMAIL_OTP_SENT', details: `OTP ${delivery.sent ? 'emailed' : 'generated (email not delivered)'} for ${r.email}.`, severity: delivery.sent ? 'info' : 'warn' });
   const expose = process.env.NODE_ENV !== 'production';
-  res.json({ sent: true, expiresAt: r.expiresAt, ...(expose ? { verificationCode: r.code } : {}) });
+  res.json({ sent: true, emailSent: delivery.sent, expiresAt: r.expiresAt, ...(expose ? { verificationCode: r.code } : {}) });
 });
 
 apiRouter.post('/verification/employment/:id/email-otp/confirm', authMiddleware, (req: Request, res: Response) => {

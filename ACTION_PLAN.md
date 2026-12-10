@@ -36,10 +36,10 @@ This file is the single source of truth — tick items as they ship.
 
 ---
 
-## Week 2 — "Make it real" (preview)
-- [ ] Real email provider (Resend free tier): corporate-email OTP + password reset (#11)
+## Week 2 — "Make it real"
+- [x] Real email provider (Resend free tier): corporate-email OTP + password reset (#11)
 - [ ] Saved searches + daily email alerts (cron already exists)
-- [ ] Per-IP rate limiting on auth routes (#6)
+- [x] Per-IP rate limiting on auth routes (#6)
 - [ ] E2E smoke tests (auth + upload + discovery) (#3, #4)
 
 ## Week 3 — "Make it spread" (preview)
@@ -72,3 +72,10 @@ This file is the single source of truth — tick items as they ship.
 ## Log
 - 2026-12-10: plan created.
 - 2026-12-10: Week 1 code items done — honest submit (`APP-` refs, no fake 200 OK), user-reported status, demo auto-login removed, landing page added, brand unified to ApplyMatica, empty state rewritten. `lint` ✅ · `test` 142 passed / 2 skipped ✅ · `build` ✅.
+- 2026-12-10: Week 2 started — real Resend email provider (`server/email.ts`), corporate-email OTP now emailed, full password-reset flow (`/auth/forgot-password` + `/auth/reset-password`, single-use 15-min codes, no account enumeration) with UI in the auth modal, and per-IP rate limiting on login/register/forgot/reset (`trust proxy` enabled). `lint` ✅ · `test` 148 passed / 2 skipped ✅ · `build` ✅.
+
+## Configuration (Week 2)
+Set these on Vercel to enable real email delivery:
+- `RESEND_API_KEY` — from resend.com (free tier).
+- `EMAIL_FROM` — e.g. `ApplyMatica <noreply@yourdomain.com>` (verify the domain at Resend first).
+Without them, OTPs/codes are logged in dev and never sent in production (fail closed; codes are never returned in prod responses).

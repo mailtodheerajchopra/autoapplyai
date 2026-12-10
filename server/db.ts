@@ -964,6 +964,54 @@ class DatabaseService {
     return { ok: true };
   }
 
+  // ── Password reset (email code) ───────────────────────────────────────────
+  private passwordResetKey(email: string): string {
+    // Key by a hash of the normalised email so the raw address never sits in
+    // the secrets map key, and case/whitespace differences cannot collide.
+    const digest = crypto.createHash('sha256').update(email.trim().toLowerCase()).digest('hex').slice(0, 24);
+    return `pwreset_${digest}`;
+  }
+
+  /**
+   * Issue a 6-digit reset code. Returns undefined when the email is unknown —
+   * callers should still answer generically to avoid account enumeration.
+   */
+  async createPasswordResetCode(email: string): Promise<{ code: string; expiresAt: string } | undefined> {
+    const user = this.findUserByEmail(email);
+    if (!user) return undefined;
+    const code = String(Math.floor(100000 + Math.random() * 900000));
+    const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+    await this.setSystemSecret(
+      this.passwordResetKey(user.email),
+      JSON.stringify({ code, expiresAt, userId: user.id })
+    );
+    return { code, expiresAt };
+  }
+
+  /** Verify a reset code and set a new password in one step (code is single-use). */
+  async resetPasswordWithCode(email: string, code: string, newPlain: string): Promise<{ ok: boolean; error?: string }> {
+    if (!newPlain || newPlain.length < 6) return { ok: false, error: 'New password must be at least 6 characters' };
+    const user = this.findUserByEmail(email);
+    if (!user) return { ok: false, error: 'Invalid or expired reset code' };
+    const key = this.passwordResetKey(user.email);
+    const raw = this.getSystemSecret(key);
+    if (!raw) return { ok: false, error: 'Invalid or expired reset code' };
+    let pending: { code: string; expiresAt: string; userId: string };
+    try { pending = JSON.parse(raw); } catch { return { ok: false, error: 'Invalid or expired reset code' }; }
+    if (pending.userId !== user.id) return { ok: false, error: 'Invalid or expired reset code' };
+    if (new Date(pending.expiresAt).getTime() < Date.now()) return { ok: false, error: 'Reset code expired' };
+    if (pending.code !== String(code).trim()) return { ok: false, error: 'Invalid reset code' };
+
+    const salt = crypto.randomBytes(16).toString('hex');
+    user.salt = salt;
+    user.passwordHash = crypto.pbkdf2Sync(newPlain, salt, 1000, 64, 'sha512').toString('hex');
+    user.updatedAt = new Date().toISOString();
+    await this.setSystemSecret(key, ''); // single-use
+    this.persist();
+    await this.saveNow();
+    return { ok: true };
+  }
+
   /** Admin-only: remove a user and every record scoped to them. */
   deleteUserAndData(userId: string): boolean {
     const user = this.data.users.find(u => u.id === userId);
