@@ -393,6 +393,21 @@ export interface Notification {
   createdAt: string;
 }
 
+export interface SavedSearch {
+  id: string;
+  userId: string;
+  name: string;
+  keywords: string[];
+  sources: string[];
+  location?: string;
+  remoteOnly: boolean;
+  minMatchScore: number;
+  poolKey: string;
+  createdAt: string;
+  lastAlertedAt?: string;
+  notifiedJobKeys: string[];
+}
+
 export interface CandidateShortlist {
   id: string;
   employeeUserId: string;

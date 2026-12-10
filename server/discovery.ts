@@ -762,16 +762,62 @@ export function mergePoolJobs(
 }
 
 /**
+ * Stable identity for a posting across scans — mirrors mergePoolJobs' dedupe
+ * key so an alert never repeats a posting the user was already told about.
+ */
+export function postingIdentity(j: { company?: string; title?: string }): string {
+  return `${String(j.company || '').toLowerCase().replace(/\s+/g, '')}|${String(j.title || '').toLowerCase().replace(/\s+/g, '')}`;
+}
+
+/**
+ * Turn a cron sweep's newly-added postings into notifications (+ email when a
+ * provider is configured) for every saved search bound to that pool. Returns
+ * the number of searches that actually received an alert. Idempotent: postings
+ * are deduped per saved search via notifiedJobKeys.
+ */
+export function notifySavedSearchAlerts(
+  poolKey: string,
+  fresh: Array<{ company?: string; title?: string }>,
+): number {
+  const searches = db.savedSearchesForPool(poolKey);
+  if (!searches.length || !fresh.length) return 0;
+  let alerted = 0;
+  for (const s of searches) {
+    try {
+      const already = new Set(s.notifiedJobKeys || []);
+      const unseen = fresh.filter((j) => !already.has(postingIdentity(j)));
+      if (!unseen.length) continue;
+      const n = unseen.length;
+      const sample = unseen.slice(0, 3).map((j) => `${j.title || 'Role'} @ ${j.company || 'Company'}`).join('; ');
+      db.createNotification(
+        s.userId,
+        'saved_search_alert',
+        `${n} new job${n === 1 ? '' : 's'} for "${s.name}"`,
+        `${n} new opening${n === 1 ? '' : 's'} matched your saved search: ${sample}${n > 3 ? '…' : ''}`,
+        '/'
+      );
+      db.markSavedSearchAlerted(s.id, unseen.map(postingIdentity));
+      alerted += 1;
+    } catch (err) {
+      console.error('[sweep] saved-search alert failed:', err);
+    }
+  }
+  return alerted;
+}
+
+/**
  * Cron sweeper: re-market-scans the most-requested pool entries so users find
  * new postings without triggering a run themselves. Bounded by maxEntries to
  * respect the free-tier budget (2 refreshes per 4h tick by default).
  */
 export async function sweepDiscoveryPool(maxEntries = 2): Promise<{
   swept: number;
-  results: Array<{ poolKey: string; jobsFound: number; error?: string }>;
+  alertsSent: number;
+  results: Array<{ poolKey: string; jobsFound: number; newJobs: number; alerts: number; error?: string }>;
 }> {
   const entries = db.getActivePoolEntries(7, maxEntries);
-  const results: Array<{ poolKey: string; jobsFound: number; error?: string }> = [];
+  const results: Array<{ poolKey: string; jobsFound: number; newJobs: number; alerts: number; error?: string }> = [];
+  let alertsSent = 0;
 
   for (const entry of entries) {
     const profile = profileFromSkillContext(entry.skillContext);
@@ -785,6 +831,8 @@ export async function sweepDiscoveryPool(maxEntries = 2): Promise<{
       // so the sweep costs the same quota but exclusively buys new coverage.
       const { jobs: raw } = await discoverJobsWithAgent(profile, { ...options, recencyWindowDays: 2 });
       const now = new Date().toISOString();
+      const beforeKeys = new Set(entry.jobs.map(postingIdentity));
+      const freshOnly = raw.filter((j) => !beforeKeys.has(postingIdentity(j)));
       db.putPoolEntry({
         ...entry,
         jobs: mergePoolJobs(entry.jobs, raw, now),
@@ -792,13 +840,15 @@ export async function sweepDiscoveryPool(maxEntries = 2): Promise<{
         fetchedAt: now,
         lastRequestedAt: now,
       });
-      results.push({ poolKey: entry.poolKey, jobsFound: raw.length });
-      console.log(`[sweep] ${entry.poolKey.slice(0, 8)} → ${raw.length} fresh postings`);
+      const alerts = freshOnly.length ? notifySavedSearchAlerts(entry.poolKey, freshOnly) : 0;
+      alertsSent += alerts;
+      results.push({ poolKey: entry.poolKey, jobsFound: raw.length, newJobs: freshOnly.length, alerts });
+      console.log(`[sweep] ${entry.poolKey.slice(0, 8)} → ${raw.length} fresh postings, ${freshOnly.length} new, ${alerts} alert(s)`);
     } catch (err) {
       console.error('[sweep] entry refresh failed:', err);
-      results.push({ poolKey: entry.poolKey, jobsFound: 0, error: err instanceof Error ? err.message : String(err) });
+      results.push({ poolKey: entry.poolKey, jobsFound: 0, newJobs: 0, alerts: 0, error: err instanceof Error ? err.message : String(err) });
     }
   }
 
-  return { swept: entries.length, results };
+  return { swept: entries.length, alertsSent, results };
 }

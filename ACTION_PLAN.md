@@ -38,7 +38,7 @@ This file is the single source of truth — tick items as they ship.
 
 ## Week 2 — "Make it real"
 - [x] Real email provider (Resend free tier): corporate-email OTP + password reset (#11)
-- [ ] Saved searches + daily email alerts (cron already exists)
+- [x] Saved searches + daily email alerts (cron already exists)
 - [x] Per-IP rate limiting on auth routes (#6)
 - [ ] E2E smoke tests (auth + upload + discovery) (#3, #4)
 
@@ -73,6 +73,7 @@ This file is the single source of truth — tick items as they ship.
 - 2026-12-10: plan created.
 - 2026-12-10: Week 1 code items done — honest submit (`APP-` refs, no fake 200 OK), user-reported status, demo auto-login removed, landing page added, brand unified to ApplyMatica, empty state rewritten. `lint` ✅ · `test` 142 passed / 2 skipped ✅ · `build` ✅.
 - 2026-12-10: Week 2 started — real Resend email provider (`server/email.ts`), corporate-email OTP now emailed, full password-reset flow (`/auth/forgot-password` + `/auth/reset-password`, single-use 15-min codes, no account enumeration) with UI in the auth modal, and per-IP rate limiting on login/register/forgot/reset (`trust proxy` enabled). `lint` ✅ · `test` 148 passed / 2 skipped ✅ · `build` ✅.
+- 2026-12-10: Saved searches + daily alerts — `saved_searches` store + CRUD (`/api/saved-searches`), "Save search" UI in discovery, and the cron sweeper now emails/notifies owners of genuinely new postings per saved search (deduped by company+title). `lint` ✅ · `test` 153 passed / 2 skipped ✅ · `build` ✅.
 
 ## Configuration (Week 2)
 Set these on Vercel to enable real email delivery:

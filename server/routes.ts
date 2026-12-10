@@ -11,7 +11,7 @@ import {
 } from './gemini.js';
 import { moderateResumeText } from './moderation.js';
 import {
-  asHttpError, pollDiscovery, startDiscovery, sweepDiscoveryPool,
+  asHttpError, pollDiscovery, startDiscovery, sweepDiscoveryPool, poolKeyOf,
 } from './discovery.js';
 import { analyzeJobDescription } from './jd.js';
 import { isEmail, requireFields } from './validation.js';
@@ -1596,6 +1596,62 @@ apiRouter.delete('/resumes/:id', authMiddleware, (req: Request, res: Response) =
     return;
   }
   res.json({ success: true });
+});
+
+// ==========================================
+// Saved searches (daily alert subscriptions)
+// ==========================================
+// A saved search stores the filter set + the shared pool fingerprint captured
+// at save time. The cron sweeper refreshes that pool and emails/notifies the
+// owner when genuinely new postings appear (deduped per search).
+apiRouter.get('/saved-searches', authMiddleware, (req: Request, res: Response) => {
+  res.json(db.listSavedSearches(req.user!.id));
+});
+
+apiRouter.post('/saved-searches', authMiddleware, (req: Request, res: Response) => {
+  const userId = req.user!.id;
+  const profile = db.getProfile(userId);
+  if (!profile) { res.status(404).json({ error: 'Profile not found' }); return; }
+
+  const body = (req.body || {}) as Record<string, unknown>;
+  const keywords = Array.isArray(body.keywords)
+    ? (body.keywords as unknown[]).filter((k): k is string => typeof k === 'string').slice(0, 20)
+    : [];
+  const sources = Array.isArray(body.sources)
+    ? (body.sources as unknown[]).filter((s): s is string => typeof s === 'string').slice(0, 10)
+    : [];
+  const location = typeof body.location === 'string' ? body.location : undefined;
+  const remoteOnly = Boolean(body.remoteOnly);
+  const minMatchScore = Number.isFinite(Number(body.minMatchScore)) ? Number(body.minMatchScore) : 0;
+  const rawName = typeof body.name === 'string' ? body.name.trim() : '';
+
+  const poolKey = poolKeyOf(profile, { keywords, sources, location, remoteOnly, minMatchScore });
+
+  const saved = db.createSavedSearch(userId, {
+    name: (rawName || keywords.slice(0, 3).join(', ') || `${location || 'Any location'} search`).slice(0, 80),
+    keywords,
+    sources,
+    location,
+    remoteOnly,
+    minMatchScore,
+    poolKey,
+  });
+
+  db.addAuditLog({
+    userId,
+    timestamp: new Date().toISOString(),
+    category: 'discovery',
+    action: 'SAVED_SEARCH_CREATED',
+    details: `Saved search "${saved.name}" created; daily alerts will follow this market.`,
+    severity: 'info',
+  });
+  res.status(201).json(saved);
+});
+
+apiRouter.delete('/saved-searches/:id', authMiddleware, (req: Request, res: Response) => {
+  const removed = db.deleteSavedSearch(req.params.id, req.user!.id);
+  if (!removed) { res.status(404).json({ error: 'Not found' }); return; }
+  res.json({ deleted: true });
 });
 
 // ==========================================

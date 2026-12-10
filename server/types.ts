@@ -482,6 +482,28 @@ export interface Notification {
   createdAt: string;
 }
 
+/**
+ * A user's saved discovery search. `poolKey` ties it to the shared DiscoveryPool
+ * fingerprint captured at save time, so the cron sweeper knows which refreshed
+ * market is relevant to which user. Alerts are deduped by job identity key.
+ */
+export interface SavedSearch {
+  id: string;
+  userId: string;
+  name: string;
+  keywords: string[];
+  sources: string[];
+  location?: string;
+  remoteOnly: boolean;
+  minMatchScore: number;
+  poolKey: string;
+  createdAt: string;
+  /** Last time an alert email/notification was produced for this search. */
+  lastAlertedAt?: string;
+  /** Identity keys (company|title) already alerted; bounded to keep snapshots small. */
+  notifiedJobKeys: string[];
+}
+
 export interface CandidateShortlist {
   id: string;
   employeeUserId: string;

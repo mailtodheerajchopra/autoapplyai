@@ -1,6 +1,6 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { track } from '@vercel/analytics';
-import { JobPosting, AgentRunLog, WorkdayApplication, ResumeDocument } from '../types';
+import { JobPosting, AgentRunLog, WorkdayApplication, ResumeDocument, SavedSearch } from '../types';
 import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -17,6 +17,9 @@ import {
   Briefcase,
   FileUp,
   ClipboardPaste,
+  Bookmark,
+  Trash2,
+  Bell,
 } from 'lucide-react';
 
 interface JobDiscoveryViewProps {
@@ -70,6 +73,53 @@ export const JobDiscoveryView: React.FC<JobDiscoveryViewProps> = ({
   const [remoteOnly, setRemoteOnly] = useState<boolean>(false);
   const [autofillingJobId, setAutofillingJobId] = useState<string | null>(null);
   const [showLogsDrawer, setShowLogsDrawer] = useState<boolean>(false);
+
+  // Saved searches → daily email alerts for this market
+  const [savedSearches, setSavedSearches] = useState<SavedSearch[]>([]);
+  const [savedSearchMsg, setSavedSearchMsg] = useState<string | null>(null);
+  const [savingSearch, setSavingSearch] = useState<boolean>(false);
+
+  useEffect(() => {
+    let alive = true;
+    api.listSavedSearches()
+      .then((list) => { if (alive) setSavedSearches(list); })
+      .catch(() => { if (alive) setSavedSearches([]); });
+    return () => { alive = false; };
+  }, []);
+
+  const handleSaveSearch = async () => {
+    setSavingSearch(true);
+    setSavedSearchMsg(null);
+    try {
+      const kw = searchQuery.trim()
+        ? [searchQuery.trim()]
+        : agentKeywords.split(',').map((s) => s.trim()).filter(Boolean);
+      const created = await api.createSavedSearch({
+        name: kw.slice(0, 3).join(', ') || searchLocation || 'My saved search',
+        keywords: kw,
+        sources: selectedSources,
+        location: searchLocation || profile?.location || undefined,
+        remoteOnly,
+        minMatchScore: minMatch,
+      });
+      setSavedSearches((prev) => [created, ...prev]);
+      setSavedSearchMsg('Saved — daily alerts will follow this market.');
+    } catch (err) {
+      setSavedSearchMsg(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSavingSearch(false);
+    }
+  };
+
+  const handleDeleteSearch = async (id: string) => {
+    try {
+      await api.deleteSavedSearch(id);
+      setSavedSearches((prev) => prev.filter((s) => s.id !== id));
+      setSavedSearchMsg('Saved search removed.');
+    } catch (err) {
+      setSavedSearchMsg(err instanceof Error ? err.message : String(err));
+    }
+  };
 
   const toggleSource = (source: string) => {
     if (selectedSources.includes(source)) {
@@ -641,11 +691,59 @@ export const JobDiscoveryView: React.FC<JobDiscoveryViewProps> = ({
             </select>
           </div>
 
+          <button
+            onClick={handleSaveSearch}
+            disabled={savingSearch}
+            title="Email me when new postings match this search"
+            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-slate-950 border border-slate-800 hover:border-indigo-600 text-slate-200 disabled:opacity-50 transition-colors"
+          >
+            <Bookmark className="w-3.5 h-3.5" />
+            <span>{savingSearch ? 'Saving…' : 'Save search'}</span>
+          </button>
+
           <span className="text-slate-400 font-mono tabular-nums text-xs ml-auto">
             {filteredJobs.length} {filteredJobs.length === 1 ? 'opening' : 'openings'}
           </span>
         </div>
       </div>
+
+      {/* Saved searches / daily alerts */}
+      {(savedSearches.length > 0 || savedSearchMsg) && (
+        <div className="p-3 rounded-xl bg-slate-900/40 border border-slate-800 space-y-2">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <Bell className="w-3.5 h-3.5 text-indigo-400" />
+            <span className="font-medium text-slate-200">Daily alerts</span>
+            {savedSearchMsg && (
+              <span className={savedSearchMsg.toLowerCase().includes('saved') ? 'text-emerald-400' : 'text-rose-400'}>
+                · {savedSearchMsg}
+              </span>
+            )}
+          </div>
+          {savedSearches.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {savedSearches.map((s) => (
+                <span
+                  key={s.id}
+                  className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-[11px] text-slate-300"
+                >
+                  <Bookmark className="w-3 h-3 text-indigo-400" />
+                  <span className="max-w-[180px] truncate">{s.name}</span>
+                  <button
+                    onClick={() => handleDeleteSearch(s.id)}
+                    title="Remove saved search"
+                    className="p-0.5 rounded hover:bg-slate-800 text-slate-500 hover:text-rose-400 transition-colors"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+          <p className="text-[11px] text-slate-500">
+            Alerts run on the daily discovery sweep and are emailed when email delivery is configured.
+          </p>
+        </div>
+      )}
 
       {/* Jobs Feed List */}
       <div className="space-y-4">

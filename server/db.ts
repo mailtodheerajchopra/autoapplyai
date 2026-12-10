@@ -19,6 +19,7 @@ import {
   ReferralStatusEvent,
   Notification,
   CandidateShortlist,
+  SavedSearch,
   EmploymentVerification,
   BackgroundVerificationRequest,
   VerificationDocument,
@@ -49,6 +50,7 @@ export interface DatabaseSchema {
   referralRequests: ReferralRequest[];
   referralStatusHistory: ReferralStatusEvent[];
   notifications: Notification[];
+  savedSearches: SavedSearch[];
   candidateShortlists: CandidateShortlist[];
   employmentVerifications: EmploymentVerification[];
   backgroundVerificationRequests: BackgroundVerificationRequest[];
@@ -167,6 +169,7 @@ class DatabaseService {
     if (!stored.referralRequests) stored.referralRequests = [];
     if (!stored.referralStatusHistory) stored.referralStatusHistory = [];
     if (!stored.notifications) stored.notifications = [];
+    if (!stored.savedSearches) stored.savedSearches = [];
     if (!stored.candidateShortlists) stored.candidateShortlists = [];
     if (!stored.employmentVerifications) stored.employmentVerifications = [];
     if (!stored.backgroundVerificationRequests) stored.backgroundVerificationRequests = [];
@@ -212,6 +215,7 @@ class DatabaseService {
     if (!Array.isArray(stored.referralRequests)) stored.referralRequests = [];
     if (!Array.isArray(stored.referralStatusHistory)) stored.referralStatusHistory = [];
     if (!Array.isArray(stored.notifications)) stored.notifications = [];
+    if (!Array.isArray(stored.savedSearches)) stored.savedSearches = [];
     if (!Array.isArray(stored.candidateShortlists)) stored.candidateShortlists = [];
     if (!Array.isArray(stored.employmentVerifications)) stored.employmentVerifications = [];
     if (!Array.isArray(stored.backgroundVerificationRequests)) stored.backgroundVerificationRequests = [];
@@ -842,6 +846,7 @@ class DatabaseService {
       referralRequests: [],
       referralStatusHistory: [],
       notifications: [],
+      savedSearches: [],
       candidateShortlists: [],
       employmentVerifications: [],
       backgroundVerificationRequests: [],
@@ -1031,6 +1036,7 @@ class DatabaseService {
     this.data.referralRequests = this.data.referralRequests.filter(r => r.candidateUserId !== userId && r.employeeUserId !== userId);
     this.data.referralStatusHistory = this.data.referralStatusHistory.filter(e => e.actorUserId !== userId);
     this.data.notifications = this.data.notifications.filter(n => n.userId !== userId);
+    this.data.savedSearches = (this.data.savedSearches || []).filter(s => s.userId !== userId);
     this.data.candidateShortlists = this.data.candidateShortlists.filter(s => s.employeeUserId !== userId && s.candidateUserId !== userId);
     this.data.employmentVerifications = this.data.employmentVerifications.filter(v => v.userId !== userId);
     this.data.backgroundVerificationRequests = this.data.backgroundVerificationRequests.filter(v => v.userId !== userId);
@@ -1848,6 +1854,67 @@ class DatabaseService {
     this.persist();
     void this.saveNow();
     return { ok: true, request: reqObj };
+  }
+
+  // ---------- Saved searches & alerts ----------
+  listSavedSearches(userId: string): SavedSearch[] {
+    return (this.data.savedSearches || [])
+      .filter((s) => s.userId === userId)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  createSavedSearch(
+    userId: string,
+    input: Pick<SavedSearch, 'name' | 'keywords' | 'sources' | 'remoteOnly' | 'minMatchScore' | 'poolKey'> & { location?: string },
+  ): SavedSearch {
+    const saved: SavedSearch = {
+      id: 'ss_' + crypto.randomUUID().slice(0, 8),
+      userId,
+      name: input.name,
+      keywords: input.keywords || [],
+      sources: input.sources || [],
+      location: input.location,
+      remoteOnly: Boolean(input.remoteOnly),
+      minMatchScore: Number.isFinite(input.minMatchScore) ? input.minMatchScore : 0,
+      poolKey: input.poolKey,
+      createdAt: new Date().toISOString(),
+      notifiedJobKeys: [],
+    };
+    if (!this.data.savedSearches) this.data.savedSearches = [];
+    this.data.savedSearches.unshift(saved);
+    // Cap per user so the snapshot cannot grow without bound.
+    const mine = this.data.savedSearches.filter((s) => s.userId === userId);
+    if (mine.length > 20) {
+      const keep = new Set(mine.slice(0, 20).map((s) => s.id));
+      this.data.savedSearches = this.data.savedSearches.filter((s) => s.userId !== userId || keep.has(s.id));
+    }
+    this.persist();
+    void this.saveNow();
+    return saved;
+  }
+
+  deleteSavedSearch(id: string, userId: string): boolean {
+    const before = (this.data.savedSearches || []).length;
+    this.data.savedSearches = (this.data.savedSearches || []).filter((s) => !(s.id === id && s.userId === userId));
+    const removed = this.data.savedSearches.length !== before;
+    if (removed) { this.persist(); void this.saveNow(); }
+    return removed;
+  }
+
+  /** Cron sweeper: all saved searches tied to a refreshed pool entry. */
+  savedSearchesForPool(poolKey: string): SavedSearch[] {
+    return (this.data.savedSearches || []).filter((s) => s.poolKey === poolKey);
+  }
+
+  /** Record which postings an alert covered, so the next sweep does not repeat. */
+  markSavedSearchAlerted(id: string, jobKeys: string[]): void {
+    const s = (this.data.savedSearches || []).find((x) => x.id === id);
+    if (!s) return;
+    s.lastAlertedAt = new Date().toISOString();
+    const merged = new Set([...(s.notifiedJobKeys || []), ...jobKeys]);
+    s.notifiedJobKeys = Array.from(merged).slice(-300);
+    this.persist();
+    void this.saveNow();
   }
 
   // ---------- Notifications ----------

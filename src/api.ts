@@ -7,6 +7,7 @@ import {
   ReferralRequest,
   Notification,
   CandidateShortlist,
+  SavedSearch,
   EmploymentVerification,
   BackgroundVerificationRequest,
   VerificationDocument,
@@ -162,6 +163,27 @@ export const api = {
 
   async getMe(): Promise<{ user: User; profile: CandidateProfile }> {
     return fetchWithAuth('/api/auth/me');
+  },
+
+  // Saved searches (daily email alerts)
+  async listSavedSearches(): Promise<SavedSearch[]> {
+    return fetchWithAuth('/api/saved-searches');
+  },
+  async createSavedSearch(input: {
+    name?: string;
+    keywords: string[];
+    sources: string[];
+    location?: string;
+    remoteOnly?: boolean;
+    minMatchScore?: number;
+  }): Promise<SavedSearch> {
+    return fetchWithAuth('/api/saved-searches', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+  async deleteSavedSearch(id: string): Promise<{ deleted: boolean }> {
+    return fetchWithAuth(`/api/saved-searches/${id}`, { method: 'DELETE' });
   },
 
   async changePassword(currentPassword: string, newPassword: string): Promise<{ success: boolean; persisted?: boolean }> {
