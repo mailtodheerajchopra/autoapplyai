@@ -53,15 +53,15 @@ export const WorkdayReviewModal: React.FC<WorkdayReviewModalProps> = ({
     appData.status === 'submitted' && appData.submissionAudit?.confirmationCode
       ? {
           confirmationCode: appData.submissionAudit.confirmationCode,
-          message: `Application submitted to ${appData.company} portal.`,
+          message: `Application for ${appData.company} is marked as applied.`,
         }
       : null
   );
 
-  // Workday Email Verification State
+  // Workday Email Verification State (optional — the user records the code
+  // Workday actually sends them; ApplyMatica never reads their inbox)
   const [verificationInput, setVerificationInput] = useState<string>('');
   const [verifyingOtp, setVerifyingOtp] = useState<boolean>(false);
-  const [resendingOtp, setResendingOtp] = useState<boolean>(false);
   const [verificationError, setVerificationError] = useState<string | null>(null);
   const [verificationSuccess, setVerificationSuccess] = useState<string | null>(null);
 
@@ -76,35 +76,11 @@ export const WorkdayReviewModal: React.FC<WorkdayReviewModalProps> = ({
       const res = await api.verifyWorkdayEmail(appData.id, verificationInput.trim());
       setAppData(res.application);
       onApplicationUpdated(res.application);
-      setVerificationSuccess('Candidate email successfully verified for Workday portal!');
+      setVerificationSuccess('Code recorded. Some portals also require you to confirm the code in their own flow.');
     } catch (err) {
       setVerificationError(err instanceof Error ? err.message : String(err));
     } finally {
       setVerifyingOtp(false);
-    }
-  };
-
-  const handleResendVerification = async () => {
-    setResendingOtp(true);
-    setVerificationError(null);
-    setVerificationSuccess(null);
-    try {
-      const res = await api.sendWorkdayVerification(appData.id);
-      setVerificationSuccess(`New code sent to ${res.sentTo}! (Testing Code: ${res.code})`);
-      if (res.code && appData.emailVerification) {
-        setAppData({
-          ...appData,
-          emailVerification: {
-            ...appData.emailVerification,
-            verificationCode: res.code,
-            isVerified: false,
-          },
-        });
-      }
-    } catch (err) {
-      setVerificationError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setResendingOtp(false);
     }
   };
 
@@ -169,7 +145,7 @@ export const WorkdayReviewModal: React.FC<WorkdayReviewModalProps> = ({
         message: result.message,
       });
     } catch (err) {
-      alert('Submission failed: ' + (err instanceof Error ? err.message : String(err)));
+      alert('Could not update this application: ' + (err instanceof Error ? err.message : String(err)));
     } finally {
       setIsSubmitting(false);
     }
@@ -217,22 +193,25 @@ export const WorkdayReviewModal: React.FC<WorkdayReviewModalProps> = ({
 
         {/* Modal Scrollable Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
-          {/* Submission Success Banner if already submitted */}
+          {/* Self-reported application banner */}
           {submissionReceipt && (
             <div className="p-4 rounded-xl bg-emerald-950/60 border border-emerald-800/80 text-emerald-200">
               <div className="flex items-start gap-3">
                 <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
                 <div className="space-y-1">
                   <p className="font-semibold text-sm text-emerald-100">
-                    Application Verified & Submitted to Workday
+                    Application package saved
                   </p>
                   <p className="text-xs text-emerald-300">
-                    Workday ATS Confirmation Code:{' '}
+                    Your reference:{' '}
                     <span className="font-mono font-bold text-white px-1.5 py-0.5 rounded bg-emerald-900/80">
                       {submissionReceipt.confirmationCode}
                     </span>
                   </p>
                   <p className="text-xs text-emerald-400/90">{submissionReceipt.message}</p>
+                  <p className="text-[11px] text-emerald-500/80">
+                    ApplyMatica does not transmit to Workday. Submit in the portal, then keep the status updated in your tracker.
+                  </p>
                 </div>
               </div>
             </div>
@@ -265,7 +244,9 @@ export const WorkdayReviewModal: React.FC<WorkdayReviewModalProps> = ({
               </button>
             </div>
             <p className="text-xs text-slate-400 mb-3">
-              AutoApply AI created a dedicated applicant account on {appData.company}&apos;s Workday portal to isolate communications and submit on your behalf. Credentials are saved in your Vault for future tracking.
+              ApplyMatica stores one applicant-account record per company so you can reuse the same login. It does not
+              create the account or sign in for you — use these details when you register on {appData.company}&apos;s
+              Workday portal.
             </p>
 
             {/* Safeguards Verified Badges */}
@@ -313,48 +294,30 @@ export const WorkdayReviewModal: React.FC<WorkdayReviewModalProps> = ({
               <div className="flex items-center gap-2">
                 <Mail className={`w-4 h-4 ${appData.emailVerification?.isVerified ? 'text-emerald-400' : 'text-amber-400'}`} />
                 <h3 className="text-sm font-semibold text-white">
-                  Workday Email ID Verification Gate
+                  Workday Portal Code (optional)
                 </h3>
               </div>
               {appData.emailVerification?.isVerified ? (
                 <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-900/80 border border-emerald-700 text-emerald-200 flex items-center gap-1">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>Email Verified</span>
+                  <span>Code recorded</span>
                 </span>
               ) : (
                 <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-900/80 border border-amber-700 text-amber-200 flex items-center gap-1">
                   <AlertCircle className="w-3.5 h-3.5 text-amber-400" />
-                  <span>Verification Required</span>
+                  <span>Optional</span>
                 </span>
               )}
             </div>
 
             <p className="text-xs text-slate-300 mb-3">
               {appData.emailVerification?.isVerified
-                ? `Workday has verified candidate login email ${appData.emailVerification.sentTo || appData.contactInformation.email}. Application submission is fully authorized.`
-                : `Workday enterprise portals frequently require candidate email confirmation before submission. Enter the 6-digit confirmation code dispatched to ${appData.emailVerification?.sentTo || appData.contactInformation.email}.`}
+                ? `Code recorded for ${appData.emailVerification.sentTo || appData.contactInformation.email}. ApplyMatica does not read your inbox — complete any verification the portal itself asks for.`
+                : 'Optional. Some Workday portals ask for a 6-digit code. Enter the code Workday sends you so it is stored alongside this application.'}
             </p>
 
             {!appData.emailVerification?.isVerified && !isSubmitted && (
               <div className="space-y-3 pt-1">
-                {appData.emailVerification?.verificationCode && (
-                  <div className="p-2.5 rounded-lg bg-slate-900/90 border border-slate-700/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                    <span className="text-slate-300">
-                      Dispatched Verification Code:{' '}
-                      <strong className="font-mono text-amber-300 font-bold tracking-widest text-sm bg-slate-950 px-2 py-0.5 rounded border border-amber-900/60">
-                        {appData.emailVerification.verificationCode}
-                      </strong>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setVerificationInput(appData.emailVerification?.verificationCode || '')}
-                      className="text-[11px] text-indigo-400 hover:text-indigo-300 underline font-medium text-left"
-                    >
-                      Click to Auto-Fill Code
-                    </button>
-                  </div>
-                )}
-
                 <div className="flex flex-col sm:flex-row items-center gap-2">
                   <input
                     type="text"
@@ -375,22 +338,7 @@ export const WorkdayReviewModal: React.FC<WorkdayReviewModalProps> = ({
                     ) : (
                       <>
                         <Check className="w-3.5 h-3.5" />
-                        <span>Verify Code</span>
-                      </>
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleResendVerification}
-                    disabled={resendingOtp}
-                    className="w-full sm:w-auto h-9 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium flex items-center justify-center gap-1.5 transition-colors border border-slate-700"
-                  >
-                    {resendingOtp ? (
-                      <div className="w-3.5 h-3.5 border-2 border-slate-400 border-t-white rounded-full animate-spin" />
-                    ) : (
-                      <>
-                        <RefreshCw className="w-3.5 h-3.5" />
-                        <span>Resend Code</span>
+                        <span>Record Code</span>
                       </>
                     )}
                   </button>
@@ -705,10 +653,8 @@ export const WorkdayReviewModal: React.FC<WorkdayReviewModalProps> = ({
             }`} />
             <span>
               {isSubmitted
-                ? 'Application has been successfully submitted and logged.'
-                : appData.emailVerification?.required && !appData.emailVerification?.isVerified
-                ? 'Workday Security Gate: Please verify the 6-digit code above sent to your login email before final submission.'
-                : 'Please verify all questionnaire answers above before authorizing final submission.'}
+                ? 'Application marked as applied. Update its status from the tracker as you progress.'
+                : 'Review your answers and package below. ApplyMatica prepares everything; you submit in the portal.'}
             </span>
           </div>
 
@@ -723,27 +669,18 @@ export const WorkdayReviewModal: React.FC<WorkdayReviewModalProps> = ({
             {!isSubmitted && (
               <button
                 onClick={handleFinalSubmit}
-                disabled={isSubmitting || Boolean(appData.emailVerification?.required && !appData.emailVerification?.isVerified)}
-                title={
-                  appData.emailVerification?.required && !appData.emailVerification?.isVerified
-                    ? 'Workday email verification code required before submit'
-                    : undefined
-                }
+                disabled={isSubmitting}
                 className="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-xs font-semibold text-white transition-colors flex items-center gap-2 shadow-lg shadow-emerald-950"
               >
                 {isSubmitting ? (
                   <>
                     <div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                    <span>Transmitting to Workday...</span>
+                    <span>Saving…</span>
                   </>
                 ) : (
                   <>
                     <Send className="w-3.5 h-3.5" />
-                    <span>
-                      {appData.emailVerification?.required && !appData.emailVerification?.isVerified
-                        ? 'Verify Email to Enable Submit'
-                        : 'Approve & Final Submit'}
-                    </span>
+                    <span>Mark as Applied</span>
                   </>
                 )}
               </button>

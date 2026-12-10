@@ -1,0 +1,74 @@
+# ApplyMatica — Action Plan (Week 1)
+
+Short tracker. The goal: make the product **honest, presentable, and shareable** before any launch push.
+This file is the single source of truth — tick items as they ship.
+
+> The older `plan.md` stays untouched: it is the product transformation contract. This is the go-to-market/ship tracker.
+
+---
+
+## Week 1 — "Stop the bleeding" (target: 2–3 days)
+
+### P0 — Trust (nothing else matters until this is done)
+- [x] **Honest submit flow.** `POST /workday/submit` no longer fabricates a Workday receipt.
+      It records a **self-reported application** with an `APP-…` reference and says so in the UI.
+- [x] **Honest status sync.** `POST /workday/sync-status` stops auto-advancing a fake progression.
+      Status is **user-reported** (candidate updates it from the tracker).
+- [x] **Remove "Auto-Apply" claims** from UI copy that we cannot back (README/landing/footer/modal).
+- [x] **Disable demo auto-login.** No more silent login as "Alex Chen / HyperScale Cloud Tech".
+      Demo becomes an explicit "Explore the demo" button.
+
+### P0 — First impression
+- [x] **Public landing page at `/`** (hero, 3-step how-it-works, features, honest "what we don't do").
+- [x] **Sign up / Sign in CTA** opens the auth modal; demo CTA is labelled *Demo*.
+- [x] **Brand consistency:** one name everywhere — `ApplyMatica` (title tag, footer, metadata).
+- [x] **Remove dev artifact** "Free Hosting Guide (Vercel & Render)" from the public footer.
+- [x] **Better empty state** for zero discovery results (explain filters + next step).
+
+### P0 — Distribution surface (GitHub) — *manual, needs your login*
+- [ ] Set repo **Homepage** → `https://www.applymatica.com`
+- [ ] Set **Description** → `ApplyMatica — job discovery, application prep, and verified employee referrals. Free & open source.`
+- [ ] Add **Topics**: `jobs`, `job-search`, `career`, `workday`, `ats`, `referrals`, `react`, `typescript`, `ai`, `supabase`
+- [ ] Rename repo `autoapplyai` → `applymatica` (keeps redirects)
+- [ ] Add a **Release** `v0.1.0` with short notes
+- [ ] Close the 2 issues already shipped (#1 mobile nav, #10 boards adapter)
+- [ ] Pin the repo; add a 60s demo GIF/screenshot set to the README
+
+---
+
+## Week 2 — "Make it real" (preview)
+- [ ] Real email provider (Resend free tier): corporate-email OTP + password reset (#11)
+- [ ] Saved searches + daily email alerts (cron already exists)
+- [ ] Per-IP rate limiting on auth routes (#6)
+- [ ] E2E smoke tests (auth + upload + discovery) (#3, #4)
+
+## Week 3 — "Make it spread" (preview)
+- [ ] Chrome extension MVP: autofill Workday fields with generated answers (human review)
+- [ ] Launch: Show HN, r/jobs, r/cscareerquestions, Product Hunt, LinkedIn
+- [ ] Engineering post: "Scanning 6 ATS APIs for free, with zero AI quota"
+
+---
+
+## Definition of done for Week 1
+1. A stranger opens the site and understands the product in 5 seconds, with **no fake data and no fake login**.
+2. No UI or README text claims we submit applications for the user.
+3. `npm run lint && npm test && npm run build` are green.
+4. GitHub repo has homepage, description, topics, and a release.
+
+---
+
+## Manual steps (need your GitHub/Vercel login)
+1. Push this commit: `cd C:/tmp/autoapplyai && git push origin main`
+2. Close issues #1 and #10, apply the GitHub metadata above, cut `v0.1.0`.
+3. Redeploy on Vercel (or let the push trigger it).
+4. Verify `/` on the live domain and re-run the Google Search Console check.
+5. Optional: set `ENABLE_DEMO_AUTH=true` in Vercel to show the explicit "Explore the demo" button.
+   Without it the landing page simply omits the demo CTA (anonymous visitors still get the landing page).
+
+## Notes
+- Workday submission stays **out of scope** until a real browser worker exists. Honesty beats a fake receipt.
+- Every completed item gets a commit line in the log below.
+
+## Log
+- 2026-12-10: plan created.
+- 2026-12-10: Week 1 code items done — honest submit (`APP-` refs, no fake 200 OK), user-reported status, demo auto-login removed, landing page added, brand unified to ApplyMatica, empty state rewritten. `lint` ✅ · `test` 142 passed / 2 skipped ✅ · `build` ✅.

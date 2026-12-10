@@ -718,7 +718,7 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({ onSwitchToTe
                     </span>
                   </h2>
                   <p className="text-xs text-slate-300 mt-1 max-w-3xl leading-relaxed">
-                    Cloud platforms like Vercel mask environment variables after saving (<code className="text-amber-300 font-mono">••••••••</code>) and do not allow copying them back out. If you lack copied keys, AutoApply AI maintains persistent cryptographically generated keys in durable storage. You can regenerate individual or all keys at any time, unmask values, or click <strong className="text-white">Copy .env for Vercel</strong> to paste directly into your Vercel Project Settings.
+                    Cloud platforms like Vercel mask environment variables after saving (<code className="text-amber-300 font-mono">••••••••</code>) and do not allow copying them back out. If you lack copied keys, ApplyMatica maintains persistent cryptographically generated keys in durable storage. You can regenerate individual or all keys at any time, unmask values, or click <strong className="text-white">Copy .env for Vercel</strong> to paste directly into your Vercel Project Settings.
                   </p>
                 </div>
               </div>

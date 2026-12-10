@@ -536,7 +536,7 @@ export const api = {
     });
   },
 
-  async syncWorkdayStatus(applicationId: string): Promise<{
+  async syncWorkdayStatus(applicationId: string, status?: string): Promise<{
     success: boolean;
     application: WorkdayApplication;
     status: string;
@@ -544,6 +544,7 @@ export const api = {
   }> {
     return fetchWithAuth(`/api/workday/sync-status/${applicationId}`, {
       method: 'POST',
+      body: JSON.stringify({ status }),
     });
   },
 

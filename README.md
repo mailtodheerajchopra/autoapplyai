@@ -1,4 +1,4 @@
-# ApplyMatica (AutoApply AI) - Your Career. Your Network. Your Next Opportunity.
+# ApplyMatica — Your Career. Your Network. Your Next Opportunity.
 
 [![CI](https://github.com/mailtodheerajchopra/autoapplyai/actions/workflows/ci.yml/badge.svg)](https://github.com/mailtodheerajchopra/autoapplyai/actions/workflows/ci.yml)
 ![License](https://img.shields.io/badge/license-Apache--2.0-green)
@@ -32,13 +32,13 @@ Job hunting fails in boring, mechanical ways:
 3. **Real risk of self-sabotage:** applying to your own current employer, or to roles that demand 10 years of experience when you have 3.
 4. **Quota reality of AI tools:** naive "ask the LLM to find jobs per user per click" designs burn model quota instantly and fall over on the free tier.
 
-AutoApply AI is a production-grade agent platform that:
+ApplyMatica is a production-grade agent platform that:
 
-- **Discovers relevant openings** across LinkedIn, Naukri, and Workday portals and **remembers history** — the first scan covers a full 45-day window, then a daily cron sweep asks the model *only for postings from the last ~2 days* and merges them into the historical pool. Every next-day search costs almost nothing.
+- **Discovers relevant openings** from public company career boards (Greenhouse, Lever, Ashby, SmartRecruiters, Workable, Recruitee) and **remembers history** — the first scan covers a full 45-day window, then a daily cron sweep asks the model *only for postings from the last ~2 days* and merges them into the historical pool. Every next-day search costs almost nothing.
 - **Extracts skills from your resume** (PDF/DOCX/MD/TXT via multimodal parsing) — without ever showing or leaking your CV keywords in the UI; they're applied server-side.
-- **Pre-fills Workday applications and reasons through ATS questionnaires** with transparent step-by-step logging, then holds everything at a **Human Review Gate** — nothing is ever auto-submitted.
+- **Prepares Workday applications and reasons through ATS questionnaires** with transparent step-by-step logging, then holds everything at a **review gate** — ApplyMatica never submits for you; you review the package and apply in the portal.
 - **Enforces candidate-safety rules** before anything reaches you: current/past-employer conflict shield, strict 45-day freshness, location policy (an India candidate never sees US on-site roles — Remote always allowed), and an experience-demand rule ("N+ years" parsing + seniority-title heuristics).
-- **Tracks every submitted application** with an applied-date, Workday confirmation code, and a timestamped status history — per candidate, fully isolated.
+- **Tracks every application you mark as applied** with an applied date, a local reference, and a timestamped status history — per candidate, fully isolated.
 
 ---
 
@@ -57,8 +57,8 @@ AutoApply AI is a production-grade agent platform that:
 - **Match floor** — optional minimum relevance score.
 
 ### 3. Workday credential vault & status tracking
-- Applying to multiple openings at the same company **reuses your existing applicant account** (credential vault).
-- Full timestamped **status history** (`Application Received` → `Under Recruiter Review` → `Screening Scheduled` → …) plus a per-application **Applied Date** and confirmation-code receipt.
+- Applying to multiple openings at the same company **reuses your existing applicant-account record** (credential vault).
+- Full timestamped **status history** (`Application Received` → `Under Recruiter Review` → `Screening Scheduled` → …) plus a per-application **Applied Date** and local reference. Status is **self-reported**; ApplyMatica does not read the employer portal.
 
 ### 4. Explainable matching
 - Skill-overlap matrix (matching/missing skills), 0–100 relevance score, and a fit rationale for **every** discovered posting — plus filters diagnostics showing exactly how many jobs each rule dropped.

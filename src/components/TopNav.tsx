@@ -90,7 +90,7 @@ export const TopNav: React.FC<TopNavProps> = ({
                 }}
                 className="text-lg font-bold tracking-tight text-white hover:text-indigo-300 transition-colors whitespace-nowrap text-left"
               >
-                AutoApply AI
+                ApplyMatica
               </button>
               <span
                 className={`hidden sm:inline-block px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider ${

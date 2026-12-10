@@ -46,7 +46,7 @@ apiRouter.use(async (_req: Request, _res: Response, next: () => void) => {
 // ==========================================
 // Vercel Cron sends `Authorization: Bearer $CRON_SECRET` when that env var is
 // set. Public requests without the exact bearer are rejected.
-// If not configured in Vercel, AutoApply AI generates a persistent CRON_SECRET.
+// If not configured in Vercel, ApplyMatica generates a persistent CRON_SECRET.
 
 apiRouter.post('/cron/discovery-sweep', async (req: Request, res: Response) => {
   const expected = getCronSecret();
@@ -2103,16 +2103,12 @@ apiRouter.post('/workday/submit/:applicationId', authMiddleware, (req: Request, 
     return;
   }
 
-  // Workday Email Verification Check
-  if (app.emailVerification && app.emailVerification.required && !app.emailVerification.isVerified) {
-    res.status(400).json({
-      error: `Workday Security Gate: Email verification is required by ${app.company} before final submission. Please enter the verification code sent to ${app.emailVerification.sentTo}.`,
-    });
-    return;
-  }
-
-  const confirmationCode = 'WD-' + Date.now().toString(36).toUpperCase() + '-' + crypto.randomBytes(3).toString('hex').toUpperCase();
-  const submissionId = 'WD_REQ_' + crypto.randomBytes(4).toString('hex');
+  // NOTE: ApplyMatica does not transmit applications to Workday. This endpoint
+  // records the candidate's own confirmation (a self-reported application) and
+  // stores a local reference. Earlier builds fabricated a "WD-…" receipt and a
+  // fake "HTTP 200 OK" audit line; that was misleading and has been removed.
+  const confirmationCode = 'APP-' + Date.now().toString(36).toUpperCase() + '-' + crypto.randomBytes(3).toString('hex').toUpperCase();
+  const submissionId = 'APP_REF_' + crypto.randomBytes(4).toString('hex');
 
   app.status = 'submitted';
   app.workdayCandidateStatus = 'Under Recruiter Review';
@@ -2123,9 +2119,9 @@ apiRouter.post('/workday/submit/:applicationId', authMiddleware, (req: Request, 
     ipAddress: req.ip || '127.0.0.1',
     auditLog: [
       ...app.submissionAudit.auditLog,
-      { timestamp: new Date().toISOString(), step: 'Candidate completed review and authorized final submission', status: 'ok' },
-      { timestamp: new Date().toISOString(), step: `Dispatched to Workday portal (${app.company}) with encrypted payload`, status: 'ok' },
-      { timestamp: new Date().toISOString(), step: `Workday portal responded HTTP 200 OK - Receipt: ${confirmationCode}`, status: 'ok' },
+      { timestamp: new Date().toISOString(), step: 'Candidate reviewed and confirmed the prepared application package', status: 'ok' },
+      { timestamp: new Date().toISOString(), step: `Application marked as self-reported for ${app.company} — ApplyMatica does not transmit to Workday`, status: 'info' },
+      { timestamp: new Date().toISOString(), step: `Local reference ${confirmationCode} stored; candidate submits in the Workday portal`, status: 'info' },
     ],
   };
   app.statusHistory = [
@@ -2133,7 +2129,7 @@ apiRouter.post('/workday/submit/:applicationId', authMiddleware, (req: Request, 
     {
       timestamp: new Date().toISOString(),
       status: 'Under Recruiter Review',
-      notes: `Successfully submitted with Workday confirmation ${confirmationCode}.`,
+      notes: `Marked as applied by the candidate. Reference ${confirmationCode}. Not transmitted by ApplyMatica.`,
     },
   ];
   app.updatedAt = new Date().toISOString();
@@ -2145,8 +2141,8 @@ apiRouter.post('/workday/submit/:applicationId', authMiddleware, (req: Request, 
     userId,
     timestamp: new Date().toISOString(),
     category: 'submission',
-    action: 'APPLICATION_SUBMITTED_WORKDAY',
-    details: `Application submitted to ${app.company} (${app.jobTitle}). Workday Receipt: ${confirmationCode}.`,
+    action: 'APPLICATION_MARKED_APPLIED',
+    details: `Application marked as applied for ${app.company} (${app.jobTitle}). Reference: ${confirmationCode}. Self-reported; not transmitted by ApplyMatica.`,
     severity: 'success',
   });
 
@@ -2154,7 +2150,7 @@ apiRouter.post('/workday/submit/:applicationId', authMiddleware, (req: Request, 
     success: true,
     application: app,
     confirmationCode,
-    message: `Application to ${app.company} successfully submitted! Confirmation: ${confirmationCode}`,
+    message: `Application marked as applied. Reference: ${confirmationCode}. Submit in the Workday portal if you have not already.`,
   });
 });
 
@@ -2168,7 +2164,10 @@ apiRouter.post('/workday/sync-status/:applicationId', authMiddleware, (req: Requ
     return;
   }
 
-  const statusProgression: NonNullable<WorkdayApplication['workdayCandidateStatus']>[] = [
+  // Candidate-reported status. We cannot read the employer portal, so this
+  // endpoint only records what the user tells us — it never auto-advances a
+  // fake progression. (Earlier builds advanced a hardcoded array per click.)
+  const allowedStatuses: NonNullable<WorkdayApplication['workdayCandidateStatus']>[] = [
     'Application Received',
     'Under Recruiter Review',
     'Screening Scheduled',
@@ -2176,10 +2175,16 @@ apiRouter.post('/workday/sync-status/:applicationId', authMiddleware, (req: Requ
     'Interview Scheduled',
   ];
 
-  const currentStatus = app.workdayCandidateStatus || 'Application Received';
-  const currentIdx = statusProgression.indexOf(currentStatus as any);
-  const nextIdx = currentIdx === -1 ? 0 : Math.min(statusProgression.length - 1, currentIdx + 1);
-  const newStatus: NonNullable<WorkdayApplication['workdayCandidateStatus']> = statusProgression[nextIdx] || 'Under Recruiter Review';
+  const requested = (req.body as { status?: string } | undefined)?.status;
+  if (requested && !allowedStatuses.includes(requested as any)) {
+    res.status(400).json({ error: `Unknown status. Use one of: ${allowedStatuses.join(', ')}` });
+    return;
+  }
+
+  const newStatus: NonNullable<WorkdayApplication['workdayCandidateStatus']> =
+    (requested as NonNullable<WorkdayApplication['workdayCandidateStatus']> | undefined)
+    || app.workdayCandidateStatus
+    || 'Application Received';
 
   app.workdayCandidateStatus = newStatus;
   app.lastStatusSyncAt = new Date().toISOString();
@@ -2188,7 +2193,7 @@ apiRouter.post('/workday/sync-status/:applicationId', authMiddleware, (req: Requ
     {
       timestamp: new Date().toISOString(),
       status: newStatus,
-      notes: `Queried Workday portal via credentials ${app.generatedAccount.username}. Portal reported active candidate status: "${newStatus}".`,
+      notes: `Status updated by the candidate to "${newStatus}". Self-reported — ApplyMatica does not read the employer portal.`,
     },
   ];
   app.updatedAt = new Date().toISOString();
@@ -2199,8 +2204,8 @@ apiRouter.post('/workday/sync-status/:applicationId', authMiddleware, (req: Requ
     userId,
     timestamp: new Date().toISOString(),
     category: 'status_sync',
-    action: 'WORKDAY_STATUS_CHECKED',
-    details: `Queried Workday portal for ${app.company} with credential ${app.generatedAccount.username}. Current candidate status: "${newStatus}".`,
+    action: 'APPLICATION_STATUS_UPDATED',
+    details: `Candidate updated the status for ${app.company} to "${newStatus}". Self-reported; ApplyMatica does not read the employer portal.`,
     severity: 'info',
   });
 

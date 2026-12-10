@@ -11,7 +11,7 @@ function LegalShell({ title, children }: { title: string; children: React.ReactN
     <div className="min-h-screen bg-slate-950 text-slate-300 flex flex-col">
       <header className="border-b border-slate-900 bg-slate-950/90">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between">
-          <span className="font-bold text-white">AutoApply AI</span>
+          <span className="font-bold text-white">ApplyMatica</span>
           <a href="/" className="text-xs text-indigo-400 hover:text-indigo-300">← Back to app</a>
         </div>
       </header>
@@ -45,7 +45,7 @@ function Section({ h, children }: { h: string; children: React.ReactNode }) {
 export const PrivacyPolicy: React.FC = () => (
   <LegalShell title="Privacy Policy">
     <Section h="1. Who we are">
-      <p>AutoApply AI (&quot;we&quot;, &quot;the Service&quot;) is an autonomous job-discovery and Workday application assistant operated at www.applymatica.com. You can reach us at <span className="text-slate-100">mailto.dheerajchopra@gmail.com</span> for any privacy request.</p>
+      <p>ApplyMatica (&quot;we&quot;, &quot;the Service&quot;) is an autonomous job-discovery and Workday application assistant operated at www.applymatica.com. You can reach us at <span className="text-slate-100">mailto.dheerajchopra@gmail.com</span> for any privacy request.</p>
     </Section>
     <Section h="2. What we collect">
       <ul className="list-disc pl-5 space-y-1">
@@ -65,7 +65,7 @@ export const PrivacyPolicy: React.FC = () => (
     <Section h="5. What we never do">
       <ul className="list-disc pl-5 space-y-1">
         <li>We never sell your personal data.</li>
-        <li>We never auto-submit applications without your explicit review-and-approve step.</li>
+        <li>We never submit applications for you — you review the package and submit in the employer&apos;s portal.</li>
         <li>We never apply to your current employer or companies you exclude (the Conflict Shield).</li>
       </ul>
     </Section>
@@ -84,10 +84,10 @@ export const PrivacyPolicy: React.FC = () => (
 export const TermsOfService: React.FC = () => (
   <LegalShell title="Terms of Service">
     <Section h="1. Acceptance">
-      <p>By creating an account or using AutoApply AI at www.applymatica.com you agree to these terms. If you do not agree, do not use the Service.</p>
+      <p>By creating an account or using ApplyMatica at www.applymatica.com you agree to these terms. If you do not agree, do not use the Service.</p>
     </Section>
     <Section h="2. What the Service does">
-      <p>AutoApply AI parses your CV, discovers job openings from public portals, drafts Workday questionnaire answers, and stages applications for your review. <span className="text-slate-100">Every submission requires your explicit approval</span> — the agent does not auto-submit on its own.</p>
+      <p>ApplyMatica parses your CV, discovers job openings from public career boards, drafts Workday questionnaire answers, and prepares an application package for your review. <span className="text-slate-100">ApplyMatica does not submit applications on your behalf</span> — you review the package and submit it in the employer&apos;s portal.</p>
     </Section>
     <Section h="3. Your responsibilities">
       <ul className="list-disc pl-5 space-y-1">

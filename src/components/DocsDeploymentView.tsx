@@ -193,7 +193,7 @@ PORT=3000`}
                   Click <span className="font-semibold text-emerald-400">Copy .env for Vercel</span> to copy the preformatted key-value block and paste it directly into Vercel's Project Settings.
                 </li>
                 <li>
-                  AutoApply AI automatically maintains persistent copies in the database, meaning the server runs without 401s even if you deploy without configuring variables manually!
+                  ApplyMatica automatically maintains persistent copies in the database, meaning the server runs without 401s even if you deploy without configuring variables manually!
                 </li>
               </ul>
             </div>
@@ -210,7 +210,7 @@ PORT=3000`}
               <span>Cost-Effective Free Database Options</span>
             </h2>
             <p className="text-xs text-slate-300 leading-relaxed">
-              AutoApply AI is designed with an abstracted database interface (<code className="font-mono text-indigo-300">server/db.ts</code>) that works out of the box with zero external dependencies, while seamlessly migrating to production serverless SQL providers.
+              ApplyMatica is designed with an abstracted database interface (<code className="font-mono text-indigo-300">server/db.ts</code>) that works out of the box with zero external dependencies, while seamlessly migrating to production serverless SQL providers.
             </p>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">

@@ -1,4 +1,4 @@
-# Contributing to AutoApply AI
+# Contributing to ApplyMatica
 
 Thank you for considering a contribution! This project is a production app
 ([applymatica.com](https://www.applymatica.com)) as well as an open-source

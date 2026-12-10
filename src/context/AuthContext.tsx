@@ -49,24 +49,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           setUser(null);
           setProfile(null);
         }
-      } else if (personas.length > 0 && !localStorage.getItem('autoapply_explicit_logout')) {
-        // Frictionless exploration only on first visit when sandbox personas are available
-        await autoLoginDemo();
       }
+      // Anonymous visitors land on the public landing page. The sandbox demo is
+      // entered only through an explicit "Explore the demo" action, never
+      // silently — silent login made first-time visitors think the app was
+      // showing someone else's account.
     } catch (err) {
       console.error("Auth init error:", err);
     } finally {
       setIsLoading(false);
-    }
-  };
-
-  const autoLoginDemo = async () => {
-    try {
-      const res = await api.demoSwitch('usr_alex_chen');
-      setUser(res.user);
-      setProfile(res.profile);
-    } catch {
-      // If demo switch fails, user can manually login
     }
   };
 

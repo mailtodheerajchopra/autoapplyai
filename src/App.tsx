@@ -24,13 +24,14 @@ import { RelevanceAuditHub } from './components/RelevanceAuditHub';
 import { AdminConsoleView } from './components/AdminConsoleView';
 import { WorkdayReviewModal } from './components/WorkdayReviewModal';
 import { AuthModal } from './components/AuthModal';
+import { LandingPage } from './components/LandingPage';
 import { PrivacyPolicy, TermsOfService } from './components/LegalPages';
 import { JobPosting, WorkdayApplication, ResumeDocument, AgentRunLog } from './types';
 import { api } from './api';
 import { Analytics } from '@vercel/analytics/react';
 
 function MainDashboard() {
-  const { user, activePortal, switchUser } = useAuth();
+  const { user, activePortal, switchUser, isLoading, demoPersonas } = useAuth();
   const [activeTab, setActiveTab] = useState<string>('jobs');
   const [jobs, setJobs] = useState<JobPosting[]>([]);
   const [applications, setApplications] = useState<WorkdayApplication[]>([]);
@@ -93,6 +94,40 @@ function MainDashboard() {
   };
 
   const pendingReviewsCount = applications.filter((a) => a.status === 'pending_review').length;
+
+  const handleTryDemo = async () => {
+    const demo = demoPersonas.find((p) => p.role === 'candidate') || demoPersonas[0];
+    if (demo) {
+      await switchUser(demo.id);
+    } else {
+      setAuthModalOpen(true);
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-300 flex items-center justify-center">
+        <div className="flex items-center gap-2 text-sm">
+          <div className="w-4 h-4 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin" />
+          <span>Loading ApplyMatica…</span>
+        </div>
+      </div>
+    );
+  }
+
+  // Anonymous visitors get the public landing page — never a silent demo login.
+  if (!user) {
+    return (
+      <>
+        <LandingPage
+          onOpenAuth={() => setAuthModalOpen(true)}
+          onTryDemo={handleTryDemo}
+          demoAvailable={demoPersonas.length > 0}
+        />
+        <AuthModal isOpen={authModalOpen} onClose={() => setAuthModalOpen(false)} />
+      </>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-indigo-500/20 selection:text-indigo-200">
@@ -177,15 +212,11 @@ function MainDashboard() {
       <footer className="mt-auto border-t border-slate-900 bg-slate-950/80 py-4 text-xs text-slate-300">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <span className="font-semibold text-slate-200">AutoApply AI</span>
+            <span className="font-semibold text-slate-200">ApplyMatica</span>
             <span>·</span>
-            <span>Autonomous Job Search & Workday Review-to-Submit Platform</span>
+            <span>Job discovery, application prep &amp; verified referrals</span>
           </div>
           <div className="flex items-center gap-4 text-slate-300">
-            <button onClick={() => setActiveTab('docs')} className="hover:text-slate-100 transition-colors">
-              Free Hosting Guide (Vercel & Render)
-            </button>
-            <span>·</span>
             <a href="/privacy" className="hover:text-slate-100 transition-colors">Privacy Policy</a>
             <span>·</span>
             <a href="/terms" className="hover:text-slate-100 transition-colors">Terms of Service</a>
@@ -193,7 +224,7 @@ function MainDashboard() {
         </div>
       </footer>
 
-      {/* Workday Review & Final Submit Modal */}
+      {/* Workday review & mark-as-applied modal */}
       {activeReviewApp && (
         <WorkdayReviewModal
           application={activeReviewApp}

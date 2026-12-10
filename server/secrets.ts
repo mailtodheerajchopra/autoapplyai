@@ -302,7 +302,7 @@ export function getSystemKeysStatus(includeFullValues = false): SystemKeyInfo[] 
       maskedPreview: googleClientId ? `${googleClientId.slice(0, 8)}...` : 'Not Configured (1-Click Direct Active)',
       fullValue: includeFullValues ? googleClientId : undefined,
       description: 'Client ID & Client Secret for standard GCP Google OAuth screen.',
-      usageGuide: 'When unconfigured, AutoApply AI seamlessly provides 1-Click Direct Google Sign-In.',
+      usageGuide: 'When unconfigured, ApplyMatica seamlessly provides 1-Click Direct Google Sign-In.',
     },
     {
       name: 'LINKEDIN_OAUTH',
@@ -347,7 +347,7 @@ export function generateExportableEnvString(): string {
   const adminPassword = process.env.ADMIN_PASSWORD || '';
 
   return `# ==============================================================================
-# AutoApply AI - Generated Environment Configuration
+# ApplyMatica - Generated Environment Configuration
 # Generated: ${new Date().toISOString()}
 # Instructions: Copy this block and paste directly into Vercel Project Settings >
 # Environment Variables ("Import .env" or Paste), or your local .env file.

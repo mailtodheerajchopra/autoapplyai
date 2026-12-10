@@ -37,24 +37,26 @@ export const WorkdayHubView: React.FC<WorkdayHubViewProps> = ({
           </div>
 
           <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight text-balance">
-            Automated Workday account provisioning & questionnaire reasoning
+            Workday application prep &amp; questionnaire reasoning
           </h1>
 
           <p className="text-sm text-slate-300 leading-relaxed">
-            Enterprise sites using Workday require creating unique accounts and answering multi-page screening questionnaires. AutoApply AI handles the tedious registration and form filling, staging everything for your final approval.
+            Workday portals ask you to create an account and answer multi-page screening questionnaires. ApplyMatica
+            pre-fills the answers from your verified profile facts and stages the package for your review — you create
+            the account and submit in the portal.
           </p>
 
           {/* 4-Step Architecture Steps */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 text-xs">
             <div className="p-2.5 rounded-lg bg-slate-950 border border-slate-800 space-y-1">
               <KeyRound className="w-4 h-4 text-indigo-400" />
-              <p className="font-semibold text-slate-200">1. Account Provision</p>
-              <p className="text-[11px] text-slate-400">Unique credentials per tenant</p>
+              <p className="font-semibold text-slate-200">1. Credentials</p>
+              <p className="text-[11px] text-slate-400">Reuse one account per company</p>
             </div>
             <div className="p-2.5 rounded-lg bg-slate-950 border border-slate-800 space-y-1">
               <FileCheck className="w-4 h-4 text-indigo-400" />
               <p className="font-semibold text-slate-200">2. Schema Pre-fill</p>
-              <p className="text-[11px] text-slate-400">Experience & education mapped</p>
+              <p className="text-[11px] text-slate-400">Experience &amp; education mapped</p>
             </div>
             <div className="p-2.5 rounded-lg bg-slate-950 border border-slate-800 space-y-1">
               <Zap className="w-4 h-4 text-indigo-400" />
@@ -63,8 +65,8 @@ export const WorkdayHubView: React.FC<WorkdayHubViewProps> = ({
             </div>
             <div className="p-2.5 rounded-lg bg-slate-950 border border-slate-800 space-y-1">
               <ShieldCheck className="w-4 h-4 text-emerald-400" />
-              <p className="font-semibold text-slate-200">4. Review Gate</p>
-              <p className="text-[11px] text-slate-400">Human signs off final submit</p>
+              <p className="font-semibold text-slate-200">4. Your Review</p>
+              <p className="text-[11px] text-slate-400">You apply in the portal</p>
             </div>
           </div>
         </div>
@@ -80,8 +82,8 @@ export const WorkdayHubView: React.FC<WorkdayHubViewProps> = ({
             />
             <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/40 to-transparent" />
             <div className="absolute bottom-3 left-3 right-3 text-xs flex items-center justify-between">
-              <span className="font-medium text-slate-200">Workday ATS Integration Verified</span>
-              <span className="text-[11px] text-emerald-400 font-mono">100% Compliant</span>
+              <span className="font-medium text-slate-200">Workday application package preview</span>
+              <span className="text-[11px] text-emerald-400 font-mono">Human review</span>
             </div>
           </div>
         </div>
@@ -93,10 +95,10 @@ export const WorkdayHubView: React.FC<WorkdayHubViewProps> = ({
           <div>
             <h2 className="text-lg font-bold text-white flex items-center gap-2">
               <Clock className="w-5 h-5 text-amber-400" />
-              <span>Pending Review & Final Submit</span>
+              <span>Prepared Applications</span>
             </h2>
             <p className="text-xs text-slate-400">
-              These applications have been autofilled and require your review and final authorization before dispatch.
+              These packages are ready. Review them, then apply in the employer&apos;s portal and mark them as applied here.
             </p>
           </div>
           <span className="text-xs font-mono tabular-nums text-slate-400">
@@ -181,7 +183,7 @@ export const WorkdayHubView: React.FC<WorkdayHubViewProps> = ({
                     onClick={() => onOpenReview(app)}
                     className="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold flex items-center gap-1.5 transition-colors shadow-md"
                   >
-                    <span>Review & Final Submit</span>
+                    <span>Review &amp; Prepare</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
@@ -198,10 +200,10 @@ export const WorkdayHubView: React.FC<WorkdayHubViewProps> = ({
             <div>
               <h2 className="text-lg font-bold text-white flex items-center gap-2">
                 <ShieldCheck className="w-5 h-5 text-emerald-400" />
-                <span>Submitted Applications Receipt Archive</span>
+                <span>Applications Marked as Applied</span>
               </h2>
               <p className="text-xs text-slate-400">
-                Official proof receipts and confirmation IDs received from employer Workday portals.
+                Your reference, applied date and status history for each application you submitted yourself.
               </p>
             </div>
             <span className="text-xs font-mono tabular-nums text-slate-400">

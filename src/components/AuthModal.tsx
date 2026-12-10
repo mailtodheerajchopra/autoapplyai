@@ -71,7 +71,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
             <span>Multi-User Isolated Sessions</span>
           </div>
           <h2 className="text-xl font-bold text-white">
-            {isRegister ? 'Create Candidate Account' : 'Sign In to AutoApply AI'}
+            {isRegister ? 'Create Candidate Account' : 'Sign In to ApplyMatica'}
           </h2>
           <p className="text-xs text-slate-400">
             Your candidate profile, resumes, and Workday credentials are encrypted and isolated per user.

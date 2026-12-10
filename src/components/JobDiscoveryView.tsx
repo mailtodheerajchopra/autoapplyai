@@ -62,10 +62,10 @@ export const JobDiscoveryView: React.FC<JobDiscoveryViewProps> = ({
   // possible at all; before, the kickoff hardcoded the profile location.
   const [searchLocation, setSearchLocation] = useState<string>('');
   const [selectedSources, setSelectedSources] = useState<string[]>([
-    'LinkedIn',
-    'Naukri',
-    'Workday Portal',
-    'Indeed',
+    'Greenhouse',
+    'Lever',
+    'Ashby',
+    'SmartRecruiters',
   ]);
   const [remoteOnly, setRemoteOnly] = useState<boolean>(false);
   const [autofillingJobId, setAutofillingJobId] = useState<string | null>(null);
@@ -352,15 +352,16 @@ export const JobDiscoveryView: React.FC<JobDiscoveryViewProps> = ({
             <Sparkles className="w-4 h-4" />
             <span>Autonomous Discovery Engine Active</span>
             <span className="text-slate-400">·</span>
-            <span>LinkedIn, Naukri, Workday & Career Portals</span>
+            <span>Greenhouse, Lever, Ashby, SmartRecruiters, Workable, Recruitee</span>
           </div>
 
           <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight text-balance">
-            Find openings & auto-prepare Workday applications
+            Find openings &amp; prepare your Workday application
           </h1>
 
           <p className="text-sm text-slate-300 leading-relaxed">
-            The agent continuously aggregates positions matching your parsed resume skills, creates portal applicant accounts, solves Workday questionnaires with transparent reasoning, and stages everything for your final review.
+            The agent scans live postings from public company career boards, scores them against your parsed resume,
+            reasons through Workday questionnaires, and prepares a complete package for your review. You submit in the portal.
           </p>
 
           {/* Location nudge: without a profile location the agent can't tell
@@ -651,9 +652,11 @@ export const JobDiscoveryView: React.FC<JobDiscoveryViewProps> = ({
         {filteredJobs.length === 0 ? (
           <div className="p-12 text-center rounded-2xl bg-slate-900 border border-slate-800 space-y-3">
             <Briefcase className="w-10 h-10 text-slate-400 mx-auto" />
-            <h3 className="text-base font-semibold text-white">No job openings match current filters</h3>
-            <p className="text-xs text-slate-400 max-w-sm mx-auto">
-              Try adjusting your search criteria or click &quot;Run Discovery Agent&quot; to scan LinkedIn, Naukri, and Workday portals for new positions.
+            <h3 className="text-base font-semibold text-white">No postings matched this scan</h3>
+            <p className="text-xs text-slate-400 max-w-md mx-auto">
+              We scan live postings from public company career boards. Try broader keywords, clear the minimum match
+              score, or widen the location filter — then run discovery again. Workday-only postings can be checked with
+              &quot;Paste a job description&quot; above.
             </p>
             <button
               onClick={handleRunAgent}
@@ -812,7 +815,7 @@ export const JobDiscoveryView: React.FC<JobDiscoveryViewProps> = ({
                         }}
                         className="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold flex items-center gap-1.5 shadow-md transition-colors"
                       >
-                        <span>Review & Final Submit</span>
+                        <span>Review &amp; Prepare</span>
                         <ArrowRight className="w-3.5 h-3.5" />
                       </button>
                     ) : (

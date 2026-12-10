@@ -459,7 +459,7 @@ Principal DevOps & Cloud Infrastructure Engineer with 9+ years experience archit
               Extracted Skills &amp; ATS Taxonomy
             </h2>
             <p className="text-xs text-slate-400">
-              Extracted directly from your resume and matched against incoming job postings on LinkedIn, Naukri, and Workday portals.
+              Extracted directly from your resume and matched against live postings from public company career boards.
             </p>
           </div>
           <span className="text-xs font-mono tabular-nums px-2.5 py-1 rounded bg-indigo-950/60 border border-indigo-800/60 text-indigo-300 self-start sm:self-auto">
@@ -557,7 +557,7 @@ Principal DevOps & Cloud Infrastructure Engineer with 9+ years experience archit
             Current Employer &amp; Conflict-of-Interest Protection
           </h2>
           <p className="text-xs text-slate-400 mt-0.5">
-            AutoApply AI strictly blocks and intercepts any applications to your current employer or any past companies you specify below.
+            ApplyMatica strictly blocks and intercepts any applications to your current employer or any past companies you specify below.
           </p>
         </div>
 
@@ -608,7 +608,7 @@ Principal DevOps & Cloud Infrastructure Engineer with 9+ years experience archit
             Workday Questionnaire Defaults & Declarations
           </h2>
           <p className="text-xs text-slate-400 mt-0.5">
-            AutoApply AI uses these master answers to automatically resolve standard Workday legal questions, notice periods, and immigration declarations.
+            ApplyMatica uses these master answers to automatically resolve standard Workday legal questions, notice periods, and immigration declarations.
           </p>
         </div>
 
