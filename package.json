@@ -12,7 +12,8 @@
     "lint": "tsc --noEmit",
     "test": "vitest run",
     "extension:build": "node scripts/build-extension.mjs",
-    "extension:icons": "python scripts/generate-extension-icons.py"
+    "extension:icons": "python scripts/generate-extension-icons.py",
+    "extension:zip": "python scripts/pack-extension.py"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
