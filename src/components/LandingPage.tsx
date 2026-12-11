@@ -3,6 +3,7 @@ import {
   ArrowRight,
   Briefcase,
   CheckCircle2,
+  Chrome,
   FileText,
   Lock,
   Search,
@@ -58,6 +59,11 @@ const features = [
     body: 'Postings older than 45 days are dropped. Country and experience rules stop cross-region or seniority-mismatched roles.',
   },
   {
+    icon: Chrome,
+    title: 'Workday autofill (beta)',
+    body: 'A Chrome extension fills the fields you prepared, highlights every one, and leaves the Submit button to you.',
+  },
+  {
     icon: Briefcase,
     title: 'Application tracker',
     body: 'One place for every opening, prepared package and self-reported status — with a full audit trail.',
@@ -66,6 +72,11 @@ const features = [
     icon: CheckCircle2,
     title: 'Free and open source',
     body: 'No paywalls, no credits, no card. The code is Apache-2.0 and runs on free tiers.',
+  },
+  {
+    icon: Lock,
+    title: 'Yours to self-host',
+    body: 'Bring your own Supabase and AI keys. Deploy on Vercel’s free tier; your data stays in your project.',
   },
 ];
 
@@ -236,6 +247,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth, onTryDemo,
           <div className="flex items-center gap-4">
             <a href="/privacy" className="hover:text-slate-300 transition-colors">Privacy Policy</a>
             <a href="/terms" className="hover:text-slate-300 transition-colors">Terms of Service</a>
+            <a
+              href="https://github.com/mailtodheerajchopra/autoapplyai/tree/main/extension"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-slate-300 transition-colors"
+            >
+              Chrome extension (beta)
+            </a>
             <a
               href="https://github.com/mailtodheerajchopra/autoapplyai"
               target="_blank"

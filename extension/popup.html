@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ApplyMatica</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="head">
+      <img src="icons/icon48.png" alt="" width="28" height="28" />
+      <div class="head-text">
+        <h1>ApplyMatica</h1>
+        <p id="status" class="status">Checking connection…</p>
+      </div>
+      <button id="refreshStatus" class="icon-button" title="Refresh connection">↻</button>
+    </header>
+
+    <section id="disconnected" class="panel" hidden>
+      <p class="muted">
+        Connect to the ApplyMatica session you already have. The extension reads that
+        session token locally — you never type a password here, and nothing is sent
+        anywhere except your own ApplyMatica server.
+      </p>
+      <button id="connect" class="primary">Open ApplyMatica to connect</button>
+      <button id="sync" class="secondary">I’m signed in — refresh</button>
+    </section>
+
+    <section id="connected" class="panel" hidden>
+      <div class="row spread">
+        <label class="small" for="appSelect">Application package</label>
+        <button id="reload" class="link">Refresh</button>
+      </div>
+      <select id="appSelect"></select>
+      <p id="appMeta" class="muted tiny"></p>
+
+      <label class="check">
+        <input type="checkbox" id="overwrite" />
+        Overwrite fields that already have a value
+      </label>
+
+      <button id="fill" class="primary" disabled>Fill this Workday page</button>
+      <p id="notice" class="notice" hidden></p>
+    </section>
+
+    <details class="settings">
+      <summary>Settings</summary>
+      <label class="small" for="baseUrl">ApplyMatica URL</label>
+      <div class="row">
+        <input id="baseUrl" type="url" spellcheck="false" />
+        <button id="saveBase" class="secondary">Save</button>
+      </div>
+      <button id="disconnect" class="link danger">Disconnect this browser</button>
+    </details>
+
+    <footer class="foot">
+      Prepares fields only. You review every answer and press Submit yourself.
+    </footer>
+
+    <script src="js/popup.js"></script>
+  </body>
+</html>

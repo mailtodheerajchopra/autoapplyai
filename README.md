@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/mailtodheerajchopra/autoapplyai/actions/workflows/ci.yml/badge.svg)](https://github.com/mailtodheerajchopra/autoapplyai/actions/workflows/ci.yml)
 ![License](https://img.shields.io/badge/license-Apache--2.0-green)
-![Tests](https://img.shields.io/badge/tests-157%20tests-brightgreen)
+![Tests](https://img.shields.io/badge/tests-171%20tests-brightgreen)
 ![Deploy](https://img.shields.io/badge/deploy-Vercel-black)
 
 > **Live: [https://www.applymatica.com](https://www.applymatica.com)** — production on Vercel (Hobby, $0/mo).
@@ -18,7 +18,7 @@
 | Database | Supabase (PostgreSQL) via a custom single-snapshot `StateStore` (FileStore locally, SupabaseStore in prod) |
 | Auth | HMAC-signed bearer tokens, PBKDF2 password hashing, Google + LinkedIn OAuth |
 | AI | Google Gemini with a timeout-bounded degradation chain → Groq (Llama 3.3 70B) → rule-based mock tier |
-| Testing | Vitest + Supertest (157 tests), GitHub Actions CI |
+| Testing | Vitest + Supertest (171 tests), GitHub Actions CI |
 
 ---
 
@@ -74,6 +74,12 @@ ApplyMatica is a production-grade agent platform that:
 ### 7. Immutable audit trail
 - Every security check, stale/conflict exclusion, account provisioning, questionnaire decision, human review approval, and portal dispatch is logged with timestamps; admin console supports export.
 
+### 8. Workday autofill extension (beta)
+- A small Manifest V3 Chrome extension fills the application package you prepared into the employer's Workday form: contact details, Yes/No screening questions, selects, drafted answers and the cover letter.
+- Every filled field is outlined and listed in an on-page review panel, with an **Undo** button. It **never clicks Submit**, never touches passwords or file inputs, and leaves repeatable work-experience/education sections to you.
+- The fill payload excludes vault passwords and OTP codes; fills are logged as `EXTENSION_FILLED_FIELDS` ("prepared", never "submitted").
+- Install: load `extension/` unpacked (`chrome://extensions` → Developer mode → Load unpacked). Full guide: [`docs/extension.md`](docs/extension.md).
+
 ---
 
 ## New: Career & Referral Marketplace
@@ -108,7 +114,7 @@ ApplyMatica now also includes an AI-powered career and employee-referral ecosyst
 - **Async design:** `POST /agent/discover` returns `202 + jobId in <300ms`; the model call runs in the background and the client polls — with *stale-job rescue* so a serverless eviction can never strand a run.
 - **Model degradation chain:** primary 12s → secondary 30s → Groq 30s → mock fallback. 429/503 degrade silently; the product keeps working at zero quota.
 
-| Tests | Vitest + Supertest — **157 tests** (auth lockdown, filter chain, moderation, async pipeline, pool merge, storage round-trip) |
+| Tests | Vitest + Supertest — **171 tests** (auth lockdown, filter chain, moderation, async pipeline, pool merge, storage round-trip) |
 | Load | k6 — kickoff p95 ≈ 300 ms under concurrency, 0 errors |
 | Cost | $0 — Hobby plan, free Gemini tier amortized by the shared pool, free Supabase tier |
 
@@ -158,7 +164,7 @@ cd autoapplyai
 npm install
 cp .env.example .env        # fill in GEMINI_API_KEY, AUTH_SECRET, Supabase keys
 npm run dev                 # full-stack dev server at http://localhost:3000
-npm run test                # 157 tests
+npm run test                # 171 tests
 ```
 
 With no env config the app still boots in degraded mode (mock agent paths) — good for UI work.

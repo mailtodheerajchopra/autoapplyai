@@ -34,6 +34,26 @@ export function createApp(options?: { spaFallback?: boolean }): express.Express 
   app.use(express.json({ limit: '25mb' }));
   app.use(express.urlencoded({ extended: true, limit: '25mb' }));
 
+  // The browser extension calls this API from a chrome-extension:// origin.
+  // Auth is a Bearer token (never cookies), so reflecting the extension origin
+  // is safe and leaves the web app's same-origin posture untouched. Preflight
+  // is answered only for extension origins.
+  app.use('/api', (req, res, next) => {
+    const origin = req.headers.origin;
+    if (origin && origin.startsWith('chrome-extension://')) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, PUT, DELETE, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+      res.setHeader('Access-Control-Max-Age', '600');
+      if (req.method === 'OPTIONS') {
+        res.status(204).end();
+        return;
+      }
+    }
+    next();
+  });
+
   // Basic rate limiting for API routes (production hardening)
   app.use('/api', rateLimit({ windowMs: 60 * 1000, max: 300 }));
   // API router

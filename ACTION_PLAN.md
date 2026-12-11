@@ -42,10 +42,10 @@ This file is the single source of truth — tick items as they ship.
 - [x] Per-IP rate limiting on auth routes (#6)
 - [x] E2E smoke tests (auth + upload + discovery) (#3, #4)
 
-## Week 3 — "Make it spread" (preview)
-- [ ] Chrome extension MVP: autofill Workday fields with generated answers (human review)
-- [ ] Launch: Show HN, r/jobs, r/cscareerquestions, Product Hunt, LinkedIn
-- [ ] Engineering post: "Scanning 6 ATS APIs for free, with zero AI quota"
+## Week 3 — "Make it spread"
+- [x] Chrome extension MVP: autofill Workday fields with generated answers (human review) — `extension/`, `docs/extension.md`
+- [ ] Launch: Show HN, r/jobs, r/cscareerquestions, Product Hunt, LinkedIn — drafts in `docs/launch-kit.md`
+- [ ] Engineering post: "Scanning 6 ATS APIs for free, with zero AI quota" — draft in `docs/blog-scanning-ats.md`
 
 ---
 
@@ -64,6 +64,8 @@ This file is the single source of truth — tick items as they ship.
 4. Verify `/` on the live domain and re-run the Google Search Console check.
 5. Optional: set `ENABLE_DEMO_AUTH=true` in Vercel to show the explicit "Explore the demo" button.
    Without it the landing page simply omits the demo CTA (anonymous visitors still get the landing page).
+6. Extension: `chrome://extensions` → Developer mode → **Load unpacked** → `extension/`, then test on a real Workday tenant (`docs/extension.md`).
+7. Extension distribution: attach `extension/` as a zip to the `v0.1.0` release; publish to the Chrome Web Store once you have a developer account.
 
 ## Notes
 - Workday submission stays **out of scope** until a real browser worker exists. Honesty beats a fake receipt.
@@ -75,6 +77,7 @@ This file is the single source of truth — tick items as they ship.
 - 2026-12-10: Week 2 started — real Resend email provider (`server/email.ts`), corporate-email OTP now emailed, full password-reset flow (`/auth/forgot-password` + `/auth/reset-password`, single-use 15-min codes, no account enumeration) with UI in the auth modal, and per-IP rate limiting on login/register/forgot/reset (`trust proxy` enabled). `lint` ✅ · `test` 148 passed / 2 skipped ✅ · `build` ✅.
 - 2026-12-10: Saved searches + daily alerts — `saved_searches` store + CRUD (`/api/saved-searches`), "Save search" UI in discovery, and the cron sweeper now emails/notifies owners of genuinely new postings per saved search (deduped by company+title). `lint` ✅ · `test` 153 passed / 2 skipped ✅ · `build` ✅.
 - 2026-12-11: Week 2 complete — E2E smoke test (`tests/e2e-smoke.test.ts`) drives the real HTTP surface as a brand-new user: register → upload CV → discovery (202 + poll) → jobs land → save search → forgot/reset password → re-login, plus a CV-gate 400 case. `lint` ✅ · `test` 155 passed / 2 skipped (157 total) ✅ · `build` ✅.
+- 2026-12-11: Week 3 extension MVP — Manifest V3 Chrome extension (`extension/`) fills a prepared Workday package (contact fields, Yes/No + select answers, cover letter), highlights every field, and shows a shadow-DOM review panel with Undo. It never clicks Submit, never sets file inputs, and skips values you already typed unless you opt in. New extension API (`/api/workday/applications`, `/extension/payload/:id` with secrets stripped, `/extension/report`), CORS limited to `chrome-extension://` origins, token bridge from the web app, esbuild pipeline, icons, and 14 new tests. Launch kit (`docs/launch-kit.md`) and ATS-scanning blog draft (`docs/blog-scanning-ats.md`) added. `lint` ✅ · `test` 169 passed / 2 skipped (171 total) ✅ · `build` ✅.
 
 ## Configuration (Week 2)
 Set these on Vercel to enable real email delivery:

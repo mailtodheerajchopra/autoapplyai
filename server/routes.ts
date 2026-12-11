@@ -1827,6 +1827,104 @@ apiRouter.delete('/jobs/:id', authMiddleware, (req: Request, res: Response) => {
 // Workday Automated Application & Credential Vault
 // ==========================================
 
+// ==========================================
+// Browser extension bridge (Workday autofill)
+// ==========================================
+// The extension never sees credentials, OTPs or the vault. It gets exactly the
+// fields it needs to type into a Workday form, then reports counts back so the
+// audit trail says "prepared", never "submitted".
+
+apiRouter.get('/workday/applications', authMiddleware, (req: Request, res: Response) => {
+  const wanted = String(req.query.status || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const applications = db
+    .getApplications(req.user!.id)
+    .filter((a) => !wanted.length || wanted.includes(a.status))
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    .slice(0, 50)
+    .map((a) => ({
+      id: a.id,
+      jobTitle: a.jobTitle,
+      company: a.company,
+      status: a.status,
+      updatedAt: a.updatedAt,
+      portalUrl: a.workdayPortalUrl,
+    }));
+  res.json(applications);
+});
+
+apiRouter.get('/workday/extension/payload/:applicationId', authMiddleware, (req: Request, res: Response) => {
+  const userId = req.user!.id;
+  const app = db.getApplicationById(userId, req.params.applicationId);
+  if (!app) {
+    res.status(404).json({ error: 'Application not found' });
+    return;
+  }
+
+  // Most recent CV only — the extension uses the filename for its manual
+  // "attach this file" prompt; it never reads the file itself.
+  const resume = db.getResumes(userId).sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt))[0];
+
+  res.json({
+    applicationId: app.id,
+    jobTitle: app.jobTitle,
+    company: app.company,
+    portalUrl: app.workdayPortalUrl,
+    status: app.status,
+    contact: {
+      firstName: app.contactInformation.legalFirstName,
+      lastName: app.contactInformation.legalLastName,
+      email: app.contactInformation.email,
+      phone: app.contactInformation.phone,
+      addressLine1: app.contactInformation.addressLine1,
+      city: app.contactInformation.city,
+      state: app.contactInformation.state,
+      postalCode: app.contactInformation.postalCode,
+      country: app.contactInformation.country,
+    },
+    workExperience: app.workExperience,
+    education: app.education,
+    answers: app.questionAnswers.map((q) => ({
+      id: q.id,
+      question: q.question,
+      category: q.category,
+      answer: q.answer,
+      reasoning: q.reasoning,
+      confidence: q.confidence,
+      isUserReviewed: q.isUserReviewed,
+    })),
+    coverLetter: app.tailoredCoverLetter,
+    resumeFileName: resume?.fileName,
+    neverSubmits: true,
+  });
+});
+
+apiRouter.post('/workday/extension/report', authMiddleware, (req: Request, res: Response) => {
+  const app = db.getApplicationById(req.user!.id, String(req.body?.applicationId || ''));
+  if (!app) {
+    res.status(404).json({ error: 'Application not found' });
+    return;
+  }
+  const filled = Math.max(0, Math.min(200, Number(req.body?.filled) || 0));
+  const skipped = Math.max(0, Math.min(200, Number(req.body?.skipped) || 0));
+  let host = '';
+  if (typeof req.body?.url === 'string') {
+    try { host = new URL(req.body.url).hostname; } catch { host = ''; }
+  }
+
+  db.addAuditLog({
+    userId: req.user!.id,
+    timestamp: new Date().toISOString(),
+    category: 'autofill',
+    action: 'EXTENSION_FILLED_FIELDS',
+    details: `Browser extension filled ${filled} field(s), skipped ${skipped} on the ${app.company} Workday portal${host ? ` (${host})` : ''}. The candidate reviews and submits.`,
+    severity: 'info',
+  });
+  res.json({ ok: true, applicationId: app.id, recorded: filled });
+});
+
 // Step 1: Trigger Workday Autofill with Account Vault & Employer Exclusion
 apiRouter.post('/workday/autofill/:jobId', authMiddleware, async (req: Request, res: Response) => {
   try {
