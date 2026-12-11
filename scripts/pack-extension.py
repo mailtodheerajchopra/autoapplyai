@@ -1,6 +1,8 @@
 """Package the loadable extension for a GitHub release / Chrome Web Store.
 
-Usage: npm run extension:zip  →  build/applymatica-extension-v<version>.zip
+Usage: npm run extension:zip  →  public/applymatica-extension-v<version>.zip
+The zip is served from the site itself (Vite copies public/ into dist), so the
+landing page can offer a one-click download before the Web Store listing exists.
 Only runtime files are included (manifest, popup, css, js bundles, icons);
 TypeScript sources and the icon generator stay in the repo.
 """
@@ -10,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 EXT = ROOT / "extension"
-OUT_DIR = ROOT / "build"
+OUT_DIR = ROOT / "public"
 OUT_DIR.mkdir(exist_ok=True)
 
 manifest = json.loads((EXT / "manifest.json").read_text(encoding="utf-8"))

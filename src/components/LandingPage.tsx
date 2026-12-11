@@ -4,8 +4,10 @@ import {
   Briefcase,
   CheckCircle2,
   Chrome,
+  Download,
   FileText,
   Lock,
+  Puzzle,
   Search,
   ShieldCheck,
   Sparkles,
@@ -96,6 +98,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth, onTryDemo,
             </span>
           </div>
           <div className="flex items-center gap-2">
+            <a
+              href="#extension"
+              className="hidden md:inline px-3 py-2 text-xs font-medium text-slate-300 hover:text-white transition-colors"
+            >
+              Chrome extension
+            </a>
             {demoAvailable && (
               <button
                 onClick={onTryDemo}
@@ -192,6 +200,69 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth, onTryDemo,
                 <p className="mt-1.5 text-sm text-slate-400 leading-relaxed">{f.body}</p>
               </div>
             ))}
+          </div>
+        </section>
+
+        {/* Browser extension */}
+        <section id="extension" className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pb-16 scroll-mt-20">
+          <div className="rounded-2xl border border-indigo-900/60 bg-indigo-950/20 p-6 sm:p-8 grid gap-8 lg:grid-cols-[1.15fr_1fr]">
+            <div>
+              <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-indigo-300">
+                <Puzzle className="w-3.5 h-3.5" />
+                Browser extension · beta
+              </p>
+              <h2 className="mt-2 text-xl sm:text-2xl font-bold text-white">
+                Stop retyping Workday forms
+              </h2>
+              <p className="mt-2 text-sm text-slate-300 leading-relaxed">
+                The extension takes the application package you prepared and types it into the
+                employer’s Workday form — contact details, screening answers and your cover letter.
+                Every filled field is highlighted, unmatched answers are listed, and file uploads
+                stay in your hands.
+              </p>
+              <p className="mt-2 text-sm text-emerald-300/90">
+                It never clicks Submit. That decision stays yours.
+              </p>
+              <div className="mt-5 flex flex-wrap items-center gap-3">
+                <a
+                  href="/applymatica-extension-v0.1.0.zip"
+                  download
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-sm font-semibold text-white transition-colors"
+                >
+                  <Download className="w-4 h-4" />
+                  Download for Chrome
+                </a>
+                <a
+                  href="https://github.com/mailtodheerajchopra/autoapplyai/blob/main/docs/extension.md"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-slate-700 hover:border-slate-500 text-sm font-medium text-slate-200 transition-colors"
+                >
+                  Install guide
+                </a>
+              </div>
+              <p className="mt-2 text-[11px] text-slate-500">
+                Chrome, Edge, Brave · Manifest V3 · ~26 KB · v0.1.0 · Web Store listing coming soon
+              </p>
+            </div>
+
+            <ol className="space-y-3 text-sm text-slate-300">
+              {[
+                ['Unzip the download', 'Keep the folder somewhere permanent — Chrome loads it from disk.'],
+                ['Open chrome://extensions', 'Turn on Developer mode, then choose “Load unpacked” and select the unzipped folder.'],
+                ['Sign in to ApplyMatica', 'Open the app, click the toolbar icon, and the extension connects to your existing session.'],
+              ].map(([title, body], index) => (
+                <li key={title} className="flex gap-3">
+                  <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-indigo-600/20 text-[11px] font-bold text-indigo-300">
+                    {index + 1}
+                  </span>
+                  <span>
+                    <span className="font-medium text-white">{title}</span>
+                    <span className="block text-slate-400 mt-0.5">{body}</span>
+                  </span>
+                </li>
+              ))}
+            </ol>
           </div>
         </section>
 

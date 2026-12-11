@@ -78,7 +78,7 @@ ApplyMatica is a production-grade agent platform that:
 - A small Manifest V3 Chrome extension fills the application package you prepared into the employer's Workday form: contact details, Yes/No screening questions, selects, drafted answers and the cover letter.
 - Every filled field is outlined and listed in an on-page review panel, with an **Undo** button. It **never clicks Submit**, never touches passwords or file inputs, and leaves repeatable work-experience/education sections to you.
 - The fill payload excludes vault passwords and OTP codes; fills are logged as `EXTENSION_FILLED_FIELDS` ("prepared", never "submitted").
-- Install: load `extension/` unpacked (`chrome://extensions` → Developer mode → Load unpacked). Full guide: [`docs/extension.md`](docs/extension.md).
+- Install: download the zip from the landing page, or load `extension/` unpacked (`chrome://extensions` → Developer mode → Load unpacked). Full guide: [`docs/extension.md`](docs/extension.md).
 
 ---
 

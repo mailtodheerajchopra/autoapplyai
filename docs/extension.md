@@ -9,15 +9,21 @@ and **stops there**. You review the form and press Submit yourself.
 
 ## Install (unpacked, ~1 minute)
 
-1. Clone the repo and, if `extension/js/` is empty, build the bundles:
-   ```bash
-   npm run extension:build
-   ```
-   The bundles are committed, so usually there is nothing to build.
-2. Open `chrome://extensions` → enable **Developer mode**.
-3. Click **Load unpacked** → select the `extension/` folder.
-4. Pin **ApplyMatica — Workday autofill** to the toolbar.
+1. Download the latest `applymatica-extension-vX.Y.Z.zip` from the site
+   (landing page → **Download for Chrome**) or from the GitHub release.
+2. Unzip it somewhere permanent — Chrome loads the folder from disk.
+3. Open `chrome://extensions` → enable **Developer mode**.
+4. Click **Load unpacked** → select the unzipped folder.
+5. Pin **ApplyMatica — Workday autofill** to the toolbar.
 
+Building from source instead:
+
+```bash
+npm run extension:build   # esbuild → extension/js/*.js
+npm run extension:zip     # → public/applymatica-extension-v<version>.zip
+```
+
+The bundles and the zip are committed, so usually there is nothing to build.
 Works in Chrome and other Chromium browsers (Edge, Brave). Firefox support is
 not part of this MVP.
 
