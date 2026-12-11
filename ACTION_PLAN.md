@@ -40,7 +40,7 @@ This file is the single source of truth — tick items as they ship.
 - [x] Real email provider (Resend free tier): corporate-email OTP + password reset (#11)
 - [x] Saved searches + daily email alerts (cron already exists)
 - [x] Per-IP rate limiting on auth routes (#6)
-- [ ] E2E smoke tests (auth + upload + discovery) (#3, #4)
+- [x] E2E smoke tests (auth + upload + discovery) (#3, #4)
 
 ## Week 3 — "Make it spread" (preview)
 - [ ] Chrome extension MVP: autofill Workday fields with generated answers (human review)
@@ -74,6 +74,7 @@ This file is the single source of truth — tick items as they ship.
 - 2026-12-10: Week 1 code items done — honest submit (`APP-` refs, no fake 200 OK), user-reported status, demo auto-login removed, landing page added, brand unified to ApplyMatica, empty state rewritten. `lint` ✅ · `test` 142 passed / 2 skipped ✅ · `build` ✅.
 - 2026-12-10: Week 2 started — real Resend email provider (`server/email.ts`), corporate-email OTP now emailed, full password-reset flow (`/auth/forgot-password` + `/auth/reset-password`, single-use 15-min codes, no account enumeration) with UI in the auth modal, and per-IP rate limiting on login/register/forgot/reset (`trust proxy` enabled). `lint` ✅ · `test` 148 passed / 2 skipped ✅ · `build` ✅.
 - 2026-12-10: Saved searches + daily alerts — `saved_searches` store + CRUD (`/api/saved-searches`), "Save search" UI in discovery, and the cron sweeper now emails/notifies owners of genuinely new postings per saved search (deduped by company+title). `lint` ✅ · `test` 153 passed / 2 skipped ✅ · `build` ✅.
+- 2026-12-11: Week 2 complete — E2E smoke test (`tests/e2e-smoke.test.ts`) drives the real HTTP surface as a brand-new user: register → upload CV → discovery (202 + poll) → jobs land → save search → forgot/reset password → re-login, plus a CV-gate 400 case. `lint` ✅ · `test` 155 passed / 2 skipped (157 total) ✅ · `build` ✅.
 
 ## Configuration (Week 2)
 Set these on Vercel to enable real email delivery:
