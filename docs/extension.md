@@ -9,8 +9,8 @@ and **stops there**. You review the form and press Submit yourself.
 
 ## Install (unpacked, ~1 minute)
 
-1. Download the latest `applymatica-extension-vX.Y.Z.zip` from the site
-   (landing page → **Download for Chrome**) or from the GitHub release.
+1. Download `applymatica-extension.zip` from the site (landing page →
+   **Download for Chrome**); release assets keep a versioned copy.
 2. Unzip it somewhere permanent — Chrome loads the folder from disk.
 3. Open `chrome://extensions` → enable **Developer mode**.
 4. Click **Load unpacked** → select the unzipped folder.
@@ -20,7 +20,7 @@ Building from source instead:
 
 ```bash
 npm run extension:build   # esbuild → extension/js/*.js
-npm run extension:zip     # → public/applymatica-extension-v<version>.zip
+npm run extension:zip     # → public/applymatica-extension.zip (+ versioned copy)
 ```
 
 The bundles and the zip are committed, so usually there is nothing to build.

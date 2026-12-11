@@ -64,8 +64,8 @@ This file is the single source of truth — tick items as they ship.
 4. Verify `/` on the live domain and re-run the Google Search Console check.
 5. Optional: set `ENABLE_DEMO_AUTH=true` in Vercel to show the explicit "Explore the demo" button.
    Without it the landing page simply omits the demo CTA (anonymous visitors still get the landing page).
-6. Extension: `chrome://extensions` → Developer mode → **Load unpacked** → `extension/`, then test on a real Workday tenant (`docs/extension.md`). The landing page now hosts `public/applymatica-extension-v0.1.0.zip`.
-7. Extension distribution: `npm run extension:zip` keeps that hosted zip current; bump the version in `extension/manifest.json` when releasing. Attach the same zip to the `v0.1.0` GitHub release and publish to the Chrome Web Store once you have a developer account.
+6. Extension: `chrome://extensions` → Developer mode → **Load unpacked** → `extension/`, then test on a real Workday tenant (`docs/extension.md`). The landing page hosts `public/applymatica-extension.zip`.
+7. Extension distribution: `npm run extension:zip` refreshes the hosted stable zip plus a versioned copy; bump the version in `extension/manifest.json` when releasing. Attach the versioned zip to the `v0.1.0` GitHub release and publish to the Chrome Web Store once you have a developer account.
 
 ## Notes
 - Workday submission stays **out of scope** until a real browser worker exists. Honesty beats a fake receipt.

@@ -225,7 +225,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth, onTryDemo,
               </p>
               <div className="mt-5 flex flex-wrap items-center gap-3">
                 <a
-                  href="/applymatica-extension-v0.1.0.zip"
+                  href="/applymatica-extension.zip"
                   download
                   className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-sm font-semibold text-white transition-colors"
                 >

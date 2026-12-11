@@ -16,7 +16,8 @@ OUT_DIR = ROOT / "public"
 OUT_DIR.mkdir(exist_ok=True)
 
 manifest = json.loads((EXT / "manifest.json").read_text(encoding="utf-8"))
-out = OUT_DIR / f"applymatica-extension-v{manifest['version']}.zip"
+versioned = OUT_DIR / f"applymatica-extension-v{manifest['version']}.zip"
+stable = OUT_DIR / "applymatica-extension.zip"
 
 INCLUDE = [
     "manifest.json",
@@ -36,8 +37,13 @@ missing = [rel for rel in INCLUDE if not (EXT / rel).exists()]
 if missing:
     raise SystemExit(f"Missing extension files (run npm run extension:build first): {missing}")
 
-with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
+with zipfile.ZipFile(versioned, "w", zipfile.ZIP_DEFLATED) as zf:
     for rel in INCLUDE:
         zf.write(EXT / rel, rel)
 
-print(f"wrote {out} ({out.stat().st_size / 1024:.1f} KB)")
+# Stable alias: the landing page links this name, so version bumps never break
+# the download button. Keep the versioned file for GitHub release assets.
+stable.write_bytes(versioned.read_bytes())
+
+print(f"wrote {versioned} ({versioned.stat().st_size / 1024:.1f} KB)")
+print(f"wrote {stable}")
