@@ -87,6 +87,21 @@ npm run extension:icons    # regenerate PNG icons (needs Pillow)
 npx vitest run tests/extension-matcher.test.ts tests/extension-api.test.ts
 ```
 
+**Offline DOM harness.** `extension/dev/workday-mock.html` is a Workday-style
+form that loads the real bundled content script with a stubbed
+`chrome.runtime`. Use it to verify fills, highlighting, the review panel and the
+"never submits" guarantee without a live tenant:
+
+```bash
+npm run extension:build
+python -m http.server 8000          # repo root
+# open http://localhost:8000/extension/dev/workday-mock.html
+# then in the console: await window.runAutofill()
+```
+
+`window.__submitClicks` must stay `0`. The review panel also has **Copy report**
+for sharing unmatched field labels from a real tenant.
+
 - `extension/src/matcher.ts` — pure label/answer matching (unit-tested).
 - `extension/src/dom.ts` — DOM discovery, native value setters, undo.
 - `extension/src/content.ts` — message handler + shadow-DOM review panel.

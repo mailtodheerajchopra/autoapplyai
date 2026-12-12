@@ -631,6 +631,7 @@
       <div class="actions">
         <button class="primary" id="am-close">Done</button>
         <button id="am-undo">Undo filled values</button>
+        <button id="am-copy" title="Copy a diagnostic report to share when a field did not match">Copy report</button>
       </div>
     </div>`;
     root.getElementById("am-close")?.addEventListener("click", () => host.remove());
@@ -638,7 +639,52 @@
       result.undo();
       host.remove();
     });
+    root.getElementById("am-copy")?.addEventListener("click", async (event) => {
+      const button = event.currentTarget;
+      const report = {
+        extensionVersion: (() => {
+          try {
+            return chrome.runtime.getManifest().version;
+          } catch {
+            return "unknown";
+          }
+        })(),
+        host: location.hostname,
+        path: location.pathname,
+        jobTitle: payload.jobTitle || "",
+        company: payload.company || "",
+        filled: result.applied.map((a) => ({ label: a.label, value: truncate(a.value, 160) })),
+        skipped: result.skipped,
+        manual: result.manual,
+        unmatchedQuestions: result.unmatchedQuestions
+      };
+      const ok = await copyText(JSON.stringify(report, null, 2));
+      button.textContent = ok ? "Copied" : "Copy failed";
+      setTimeout(() => {
+        button.textContent = "Copy report";
+      }, 2e3);
+    });
     document.documentElement.appendChild(host);
+  }
+  async function copyText(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+    }
+    try {
+      const area = document.createElement("textarea");
+      area.value = text;
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      const ok = document.execCommand("copy");
+      area.remove();
+      return ok;
+    } catch {
+      return false;
+    }
   }
   function truncate(text, max) {
     const s = String(text || "");

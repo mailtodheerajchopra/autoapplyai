@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>ApplyMatica extension harness — mock Workday</title>
+  <style>
+    body { font: 14px/1.5 -apple-system, "Segoe UI", Roboto, sans-serif; background: #f3f4f6; color: #111827; margin: 0; padding: 24px; }
+    main { max-width: 720px; margin: 0 auto; background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 24px 28px 32px; }
+    h1 { font-size: 20px; margin: 0 0 4px; }
+    .muted { color: #6b7280; font-size: 12px; margin-bottom: 20px; }
+    fieldset { border: 0; margin: 0 0 16px; padding: 0; }
+    legend, label.field { display: block; font-weight: 600; font-size: 12px; margin-bottom: 4px; }
+    input[type="text"], input[type="email"], select, textarea { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 6px; font: inherit; background: #fff; }
+    textarea { min-height: 92px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .field { margin-bottom: 14px; }
+    .radio-row { display: flex; gap: 18px; margin-top: 4px; }
+    .radio-row label { display: flex; align-items: center; gap: 6px; font-weight: 400; }
+    .actions { margin-top: 22px; display: flex; gap: 10px; }
+    button { font: inherit; padding: 9px 16px; border-radius: 6px; border: 1px solid #d1d5db; background: #fff; cursor: pointer; }
+    #submit { background: #1d4ed8; border-color: #1d4ed8; color: #fff; font-weight: 600; }
+    .note { margin-top: 18px; font-size: 12px; color: #6b7280; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Acme — Senior Full Stack Engineer</h1>
+    <p class="muted">Mock Workday application form used to exercise the ApplyMatica extension offline.</p>
+
+    <form id="application" novalidate>
+      <div class="grid">
+        <div class="field" data-automation-id="formField-legalNameSection_firstName">
+          <label class="field" for="firstName">First Name *</label>
+          <input id="firstName" type="text" data-automation-id="legalNameSection_firstName" />
+        </div>
+        <div class="field" data-automation-id="formField-legalNameSection_lastName">
+          <label class="field" for="lastName">Last Name *</label>
+          <input id="lastName" type="text" data-automation-id="legalNameSection_lastName" />
+        </div>
+      </div>
+
+      <div class="field" data-automation-id="formField-email">
+        <label class="field" for="email">Email Address *</label>
+        <input id="email" type="email" data-automation-id="email" />
+      </div>
+
+      <div class="grid">
+        <div class="field" data-automation-id="formField-phone">
+          <label class="field" for="phone">Phone Number</label>
+          <input id="phone" type="text" data-automation-id="phone-number" />
+        </div>
+        <div class="field" data-automation-id="formField-phoneCountry">
+          <label class="field" for="phoneCountry">Phone Country Code</label>
+          <select id="phoneCountry">
+            <option value="">Select One</option>
+            <option>+1</option>
+            <option>+44</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field" data-automation-id="formField-address">
+        <label class="field" for="addressLine1">Address Line 1</label>
+        <input id="addressLine1" type="text" data-automation-id="addressSection_addressLine1" />
+      </div>
+
+      <div class="grid">
+        <div class="field" data-automation-id="formField-city">
+          <label class="field" for="city">City</label>
+          <input id="city" type="text" data-automation-id="addressSection_city" />
+        </div>
+        <div class="field" data-automation-id="formField-state">
+          <label class="field" for="state">State</label>
+          <select id="state" data-automation-id="addressSection_countryRegion">
+            <option value="">Select One</option>
+            <option>TX</option>
+            <option>CA</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid">
+        <div class="field" data-automation-id="formField-postal">
+          <label class="field" for="postal">Postal Code</label>
+          <input id="postal" type="text" data-automation-id="addressSection_postalCode" />
+        </div>
+        <div class="field" data-automation-id="formField-country">
+          <label class="field" for="country">Country</label>
+          <select id="country" data-automation-id="addressSection_country">
+            <option value="">Select One</option>
+            <option>United States</option>
+            <option>Canada</option>
+          </select>
+        </div>
+      </div>
+
+      <fieldset data-automation-id="formField-workAuth">
+        <legend>Are you legally authorized to work in the United States?</legend>
+        <div class="radio-row">
+          <label><input type="radio" name="workAuth" value="yes" /> Yes</label>
+          <label><input type="radio" name="workAuth" value="no" /> No</label>
+        </div>
+      </fieldset>
+
+      <fieldset data-automation-id="formField-sponsorship">
+        <legend>Will you now or in the future require sponsorship for employment visa status?</legend>
+        <div class="radio-row">
+          <label><input type="radio" name="sponsorship" value="yes" /> Yes</label>
+          <label><input type="radio" name="sponsorship" value="no" /> No</label>
+        </div>
+      </fieldset>
+
+      <div class="field" data-automation-id="formField-notice">
+        <label class="field" for="notice">What is your notice period?</label>
+        <select id="notice">
+          <option value="">Select One</option>
+          <option>Immediately</option>
+          <option>2 weeks</option>
+          <option>1 month</option>
+        </select>
+      </div>
+
+      <div class="field" data-automation-id="formField-why">
+        <label class="field" for="why">Why are you interested in Acme?</label>
+        <textarea id="why"></textarea>
+      </div>
+
+      <div class="field" data-automation-id="formField-cover">
+        <label class="field" for="cover">Cover Letter</label>
+        <textarea id="cover"></textarea>
+      </div>
+
+      <div class="field" data-automation-id="formField-resume">
+        <label class="field" for="resume">Resume/CV</label>
+        <input id="resume" type="file" />
+      </div>
+
+      <div class="actions">
+        <button id="submit" type="button">Submit Application</button>
+        <button id="save" type="button">Save and Continue</button>
+      </div>
+    </form>
+
+    <p class="note">
+      Harness assertion target: <code>window.__submitClicks</code> must stay 0.
+      The content script is loaded with a stubbed <code>chrome.runtime</code>; see
+      <code>extension/dev/workday-mock.js</code>.
+    </p>
+  </main>
+
+  <script src="workday-mock.js"></script>
+  <script src="../js/content.js"></script>
+</body>
+</html>

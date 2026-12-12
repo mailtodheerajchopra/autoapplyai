@@ -121,6 +121,7 @@ function renderPanel(result: PanelResult, payload: { jobTitle?: string; company?
       <div class="actions">
         <button class="primary" id="am-close">Done</button>
         <button id="am-undo">Undo filled values</button>
+        <button id="am-copy" title="Copy a diagnostic report to share when a field did not match">Copy report</button>
       </div>
     </div>`;
 
@@ -129,8 +130,47 @@ function renderPanel(result: PanelResult, payload: { jobTitle?: string; company?
     result.undo();
     host.remove();
   });
+  root.getElementById('am-copy')?.addEventListener('click', async (event) => {
+    const button = event.currentTarget as HTMLButtonElement;
+    const report = {
+      extensionVersion: (() => {
+        try { return chrome.runtime.getManifest().version; } catch { return 'unknown'; }
+      })(),
+      host: location.hostname,
+      path: location.pathname,
+      jobTitle: payload.jobTitle || '',
+      company: payload.company || '',
+      filled: result.applied.map((a) => ({ label: a.label, value: truncate(a.value, 160) })),
+      skipped: result.skipped,
+      manual: result.manual,
+      unmatchedQuestions: result.unmatchedQuestions,
+    };
+    const ok = await copyText(JSON.stringify(report, null, 2));
+    button.textContent = ok ? 'Copied' : 'Copy failed';
+    setTimeout(() => { button.textContent = 'Copy report'; }, 2000);
+  });
 
   document.documentElement.appendChild(host);
+}
+
+async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch { /* fall through to execCommand */ }
+  try {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    const ok = document.execCommand('copy');
+    area.remove();
+    return ok;
+  } catch {
+    return false;
+  }
 }
 
 function truncate(text: string, max: number): string {
