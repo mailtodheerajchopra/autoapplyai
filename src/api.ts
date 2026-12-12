@@ -24,6 +24,17 @@ import {
 
 const TOKEN_KEY = 'autoapply_auth_token';
 
+/** Result payload of a discovery run (mirrors server DiscoveryJobResult). */
+export interface DiscoveryRunResult {
+  jobsFound: number;
+  rawJobsScanned?: number;
+  staleJobsFiltered: number;
+  conflictJobsBlocked: number;
+  locationJobsFiltered?: number;
+  remoteJobsFiltered?: number;
+  experienceFiltered?: number;
+}
+
 // OAuth handoff: the provider callback redirects back with ?oauthToken=...
 // (success) or ?oauthError=... (failure); consume both immediately, scrub the
 // URL clean, and stash the error where the sign-in modal can surface it.
@@ -482,7 +493,7 @@ export const api = {
     minMatchScore?: number;
     /** Target companies for the live-board tier ("stripe", "greenhouse:acme", board URLs). */
     companies?: string[];
-  }): Promise<{ jobId: string; status: 'queued' | 'running' | 'completed' | 'failed'; cached: boolean; result?: { jobsFound: number; staleJobsFiltered: number; conflictJobsBlocked: number }; pollUrl: string }> {
+  }): Promise<{ jobId: string; status: 'queued' | 'running' | 'completed' | 'failed'; cached: boolean; result?: DiscoveryRunResult; pollUrl: string }> {
     return fetchWithAuth('/api/agent/discover', {
       method: 'POST',
       body: JSON.stringify(options),
@@ -494,7 +505,7 @@ export const api = {
     status: 'queued' | 'running' | 'completed' | 'failed';
     progress: number;
     stage?: string;
-    result?: { jobsFound: number; staleJobsFiltered: number; conflictJobsBlocked: number };
+    result?: DiscoveryRunResult;
     error?: string;
   }> {
     return fetchWithAuth(`/api/agent/discover/${jobId}`);

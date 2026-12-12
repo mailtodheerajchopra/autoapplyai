@@ -111,6 +111,8 @@ export interface ResumeDocument {
     phone: string;
     headline: string;
     summary: string;
+    /** City/country stated on the CV, used to pre-fill the search market. */
+    location?: string;
     currentEmployer?: string;
     skills: string[];
     skillCategories: { category: string; items: string[] }[];
@@ -305,8 +307,14 @@ export interface DiscoveryOptions {
 
 export interface DiscoveryJobResult {
   jobsFound: number;
+  /** Live postings the board scan actually returned before relevance/filters. */
+  rawJobsScanned?: number;
   staleJobsFiltered: number;
   conflictJobsBlocked: number;
+  /** Postings hidden because they are outside the requested market. */
+  locationJobsFiltered?: number;
+  /** Postings hidden by the remote-only toggle. */
+  remoteJobsFiltered?: number;
   /** Postings hidden because their experience demand fits badly (Enforce 4). */
   experienceFiltered?: number;
 }

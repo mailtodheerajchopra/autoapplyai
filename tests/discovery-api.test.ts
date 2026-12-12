@@ -61,11 +61,10 @@ describe('async discovery pipeline (202 + poll + cooldown)', () => {
     }
     expect(final).not.toBeNull();
     expect(final.status).toBe('completed');
-    expect(final.result).toEqual({
+    expect(final.result).toMatchObject({
       jobsFound: expect.any(Number),
       staleJobsFiltered: expect.any(Number),
       conflictJobsBlocked: expect.any(Number),
-      experienceFiltered: undefined,
     });
 
     // 3) The discovered jobs actually landed in the DB

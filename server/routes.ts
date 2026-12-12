@@ -1561,6 +1561,9 @@ apiRouter.post('/resumes/upload', authMiddleware, async (req: Request, res: Resp
       summary: parsedData.summary || currentProfile.summary,
       phone: parsedData.phone || currentProfile.phone,
       email: parsedData.email || currentProfile.email,
+      // Keep an explicitly-set market; otherwise adopt the CV's city/country so
+      // the user is not asked for a location they already put on their resume.
+      location: currentProfile.location || parsedData.location || '',
       currentEmployer: activeCurrentEmployer,
       excludedEmployers: excludedList,
       primarySkills: mergedSkills,

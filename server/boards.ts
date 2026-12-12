@@ -606,3 +606,71 @@ export function scoreBoardJob(
     fitRationale: `Live posting from ${job.company}'s ${job.ats} board — ${matching.length} of your listed skills appear in the current description.`,
   };
 }
+
+/**
+ * Role tokens that describe seniority rather than the job family. Filtering on
+ * them ("senior") would keep every posting and defeat the point.
+ */
+const ROLE_NOISE = new Set([
+  'senior', 'sr', 'junior', 'jr', 'lead', 'staff', 'principal', 'chief', 'head',
+  'director', 'vp', 'vice', 'president', 'intern', 'internship', 'trainee',
+  'associate', 'mid', 'entry', 'level', 'remote', 'hybrid', 'onsite', 'contract',
+]);
+
+function roleTokensOf(targetRoles: string[] | undefined): string[] {
+  const source = (targetRoles || []).join(' ');
+  return Array.from(new Set(
+    source
+      .toLowerCase()
+      .split(/[^a-z0-9+#.]+/)
+      .map((t) => t.replace(/^[.]+|[.]+$/g, ''))
+      .filter((t) => t.length >= 3 && !ROLE_NOISE.has(t)),
+  )).slice(0, 12);
+}
+
+/**
+ * Turn a raw board scan into the feed a candidate should actually see.
+ *
+ * The old behaviour stored every posting from every default board (Bosch alone
+ * publishes ~5k), then scored them: one incidental skill mention was enough to
+ * pass the 40% floor, so the feed was dominated by unrelated roles
+ * ("Account Executive", "Senior Accountant"). Here we keep rows whose TITLE
+ * matches a target-role token, or that mention at least two of the candidate's
+ * skills, then rank by fit and cap the batch.
+ *
+ * If the role filter would remove everything (broad/odd resume), we fall back
+ * to the ranked full scan rather than showing a fake empty market — the caller
+ * can still explain the counts.
+ */
+export function selectBoardJobsForProfile(
+  jobs: RawBoardJob[],
+  profile: { primarySkills?: string[]; skills?: Array<{ items: string[] }>; targetRoles?: string[] },
+  keywords?: string[],
+  limit = 60,
+): Array<{ job: RawBoardJob; matchScore: number; matchingSkills: string[]; fitRationale: string }> {
+  // Explicit search keywords are a stronger signal than parsed target roles:
+  // match the whole phrase the user typed, so "data engineer" does not keep
+  // every title that merely contains "engineer".
+  const keywordPhrases = (keywords || []).map((k) => k.toLowerCase().trim()).filter(Boolean);
+  const roleTokens = roleTokensOf(profile.targetRoles);
+
+  const scored = jobs.map((job) => {
+    const fit = scoreBoardJob(job, profile);
+    const title = String(job.title || '').toLowerCase();
+    const titleHit = keywordPhrases.length
+      ? keywordPhrases.some((p) => title.includes(p))
+      : roleTokens.some((t) => title.includes(t));
+    return { job, fit, titleHit, skillHits: fit.matchingSkills.length };
+  });
+
+  const relevant = scored.filter((s) => s.titleHit || s.skillHits >= 2);
+  const pool = relevant.length ? relevant : scored;
+
+  return pool
+    .sort((a, b) =>
+      b.fit.matchScore - a.fit.matchScore
+      || (a.job.postedDaysAgo ?? 99) - (b.job.postedDaysAgo ?? 99)
+      || String(a.job.title).localeCompare(String(b.job.title)))
+    .slice(0, Math.max(1, limit))
+    .map((s) => ({ job: s.job, ...s.fit }));
+}

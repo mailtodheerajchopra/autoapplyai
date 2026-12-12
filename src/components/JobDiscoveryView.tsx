@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { track } from '@vercel/analytics';
 import { JobPosting, AgentRunLog, WorkdayApplication, ResumeDocument, SavedSearch } from '../types';
-import { api } from '../api';
+import { api, DiscoveryRunResult } from '../api';
 import { useAuth } from '../context/AuthContext';
 import {
   Search,
@@ -73,6 +73,10 @@ export const JobDiscoveryView: React.FC<JobDiscoveryViewProps> = ({
   const [remoteOnly, setRemoteOnly] = useState<boolean>(false);
   const [autofillingJobId, setAutofillingJobId] = useState<string | null>(null);
   const [showLogsDrawer, setShowLogsDrawer] = useState<boolean>(false);
+  // Last completed scan, so the feed can explain what was filtered instead of
+  // showing a bare "0 results".
+  const [lastResult, setLastResult] = useState<DiscoveryRunResult | null>(null);
+  const [lastMarket, setLastMarket] = useState<string>('');
 
   // Saved searches → daily email alerts for this market
   const [savedSearches, setSavedSearches] = useState<SavedSearch[]>([]);
@@ -226,19 +230,25 @@ export const JobDiscoveryView: React.FC<JobDiscoveryViewProps> = ({
       .split(',')
       .map((k) => k.trim())
       .filter(Boolean);
+    // Effective market: an explicit market, else the profile location. Do NOT
+    // substitute "Remote" here — a fake market used to disable the location
+    // guard while the UI claimed one was active.
+    const effectiveMarket = searchLocation.trim() || profile?.location || '';
+    setLastMarket(effectiveMarket);
 
     try {
       const kickoff = await api.kickoffAgentDiscovery({
         keywords,
         sources: selectedSources,
-        location: searchLocation.trim() || profile?.location || 'Remote',
+        location: effectiveMarket || undefined,
         remoteOnly,
         minMatchScore: minMatch,
       });
-      track('discovery_run', { location: searchLocation.trim() || profile?.location || 'Remote', sources: selectedSources.length });
+      track('discovery_run', { location: effectiveMarket || 'any', sources: selectedSources.length, remoteOnly });
 
       // Cached results resolve on the spot — no polling needed.
       if (kickoff.status === 'completed') {
+        setLastResult(kickoff.result ?? null);
         await onRefreshJobs();
         return;
       }
@@ -268,6 +278,7 @@ export const JobDiscoveryView: React.FC<JobDiscoveryViewProps> = ({
         setAgentProgress(job.progress);
         lastStatus = job.status;
         if (job.status === 'completed' || job.status === 'failed') {
+          setLastResult(job.status === 'completed' ? (job.result ?? null) : null);
           if (job.status === 'failed') {
             alert('Agent discovery failed: ' + (job.error || 'unknown error'));
           }
@@ -420,16 +431,16 @@ export const JobDiscoveryView: React.FC<JobDiscoveryViewProps> = ({
             <div className="p-3 rounded-lg bg-amber-950/40 border border-amber-800/60 text-xs text-amber-200 flex items-start gap-2">
               <MapPin className="w-4 h-4 shrink-0 mt-0.5 text-amber-400" />
               <span>
-                <span className="font-semibold">Set your location in your profile</span> so the agent targets your market —
-                without it, results skew to whatever country the portals surface first. Edit it under Profile → Current
-                Location (e.g. &quot;Bengaluru, India&quot;), then run the agent.
+                <span className="font-semibold">Set your market</span> so the agent only keeps postings you can
+                actually take. Type it below, or save it once under Profile → Current Location (e.g.
+                &quot;Bengaluru, India&quot;). Until then, on-site postings from every country are shown.
               </span>
             </div>
           )}
 
           {/* Quick Agent Configuration Controls */}
-          <div className="pt-2 flex flex-col sm:flex-row gap-3">
-            <div className="flex-1 relative">
+          <div className="pt-2 flex flex-col sm:flex-row flex-wrap gap-3">
+            <div className="flex-1 min-w-[220px] relative">
               <input
                 type="text"
                 value={agentKeywords}
@@ -445,10 +456,23 @@ export const JobDiscoveryView: React.FC<JobDiscoveryViewProps> = ({
                 type="text"
                 value={searchLocation}
                 onChange={(e) => setSearchLocation(e.target.value)}
-                placeholder={`Market (default: ${profile?.location || 'Remote'})`}
+                placeholder={profile?.location ? `Market (default: ${profile.location})` : 'Market (e.g. Bengaluru, India)'}
                 className="w-full h-10 pl-9 pr-3 rounded-lg bg-slate-950 border border-slate-800 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-indigo-500"
               />
             </div>
+
+            <label
+              className="flex items-center gap-2 h-10 px-3 rounded-lg bg-slate-950 border border-slate-800 text-xs text-slate-300 shrink-0 cursor-pointer select-none"
+              title="Only keep fully remote postings"
+            >
+              <input
+                type="checkbox"
+                checked={remoteOnly}
+                onChange={(e) => setRemoteOnly(e.target.checked)}
+                className="accent-indigo-500"
+              />
+              Remote only
+            </label>
 
             <button
               onClick={handleRunAgent}
@@ -745,17 +769,56 @@ export const JobDiscoveryView: React.FC<JobDiscoveryViewProps> = ({
         </div>
       )}
 
+      {/* Last-scan summary: explains what was filtered so "0 results" is not a
+          mystery. Counts come from the server result, not the UI filters. */}
+      {lastResult && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-slate-800 bg-slate-900/50 px-4 py-2.5 text-[11px] text-slate-400">
+          <span className="font-semibold text-slate-200">Last scan</span>
+          <span className="tabular-nums">
+            {lastResult.rawJobsScanned ? `${lastResult.rawJobsScanned} live postings` : 'no live postings returned'}
+          </span>
+          <span className="tabular-nums">· {lastResult.jobsFound} kept</span>
+          {!!lastResult.staleJobsFiltered && <span>· {lastResult.staleJobsFiltered} older than 45d</span>}
+          {!!lastResult.conflictJobsBlocked && <span>· {lastResult.conflictJobsBlocked} employer conflicts</span>}
+          {!!lastResult.locationJobsFiltered && (
+            <span className="text-amber-300/90">· {lastResult.locationJobsFiltered} outside {lastMarket || 'your market'}</span>
+          )}
+          {!!lastResult.remoteJobsFiltered && <span>· {lastResult.remoteJobsFiltered} not remote</span>}
+          {!!lastResult.experienceFiltered && <span>· {lastResult.experienceFiltered} experience gaps</span>}
+        </div>
+      )}
+
       {/* Jobs Feed List */}
       <div className="space-y-4">
         {filteredJobs.length === 0 ? (
           <div className="p-12 text-center rounded-2xl bg-slate-900 border border-slate-800 space-y-3">
             <Briefcase className="w-10 h-10 text-slate-400 mx-auto" />
-            <h3 className="text-base font-semibold text-white">No postings matched this scan</h3>
-            <p className="text-xs text-slate-400 max-w-md mx-auto">
-              We scan live postings from public company career boards. Try broader keywords, clear the minimum match
-              score, or widen the location filter — then run discovery again. Workday-only postings can be checked with
-              &quot;Paste a job description&quot; above.
-            </p>
+            <h3 className="text-base font-semibold text-white">
+              {lastResult && lastResult.jobsFound === 0
+                ? 'No postings survived this scan'
+                : jobs.length > 0
+                  ? 'Your filters hide every stored posting'
+                  : 'No postings matched this scan'}
+            </h3>
+            {lastResult && lastResult.jobsFound === 0 ? (
+              <p className="text-xs text-slate-400 max-w-lg mx-auto leading-relaxed">
+                We scanned {lastResult.rawJobsScanned ?? 0} live postings
+                {lastResult.locationJobsFiltered
+                  ? ` and dropped ${lastResult.locationJobsFiltered} outside ${lastMarket || 'your market'}`
+                  : ''}
+                {lastResult.remoteJobsFiltered ? `, ${lastResult.remoteJobsFiltered} because they are not remote` : ''}
+                {lastResult.staleJobsFiltered ? `, ${lastResult.staleJobsFiltered} older than 45 days` : ''}
+                {lastResult.conflictJobsBlocked ? `, ${lastResult.conflictJobsBlocked} at blocked employers` : ''}.
+                Try <span className="text-slate-200">Remote only</span>, a nearby market, or paste a job
+                description below — the public boards don&apos;t cover every employer.
+              </p>
+            ) : (
+              <p className="text-xs text-slate-400 max-w-md mx-auto">
+                {jobs.length > 0
+                  ? 'Clear the search text, lower the minimum match, or widen the location filter to see the postings already on file.'
+                  : 'We scan live postings from public company career boards. Try broader keywords or paste a job description below — the boards do not cover every employer.'}
+              </p>
+            )}
             <button
               onClick={handleRunAgent}
               className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white transition-colors"

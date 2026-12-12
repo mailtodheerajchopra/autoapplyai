@@ -19,7 +19,7 @@ import { waitUntil } from '@vercel/functions';
 import crypto from 'crypto';
 import { db } from './db.js';
 import { discoverJobsWithAgent } from './gemini.js';
-import { DEFAULT_BOARD_TARGETS, filterBoardJobsByKeywords, parseBoardTargets, resolveDiscoveryTargets, scanBoards, scoreBoardJob } from './boards.js';
+import { DEFAULT_BOARD_TARGETS, parseBoardTargets, resolveDiscoveryTargets, scanBoards, selectBoardJobsForProfile } from './boards.js';
 import { CandidateProfile, DiscoveryJob, DiscoveryJobResult, DiscoveryOptions, JobPosting } from './types.js';
 
 // ─── Tunables (free-tier aware) ──────────────────────────────────────────────
@@ -240,28 +240,26 @@ async function executeDiscovery(userId: string, jobId: string, profile: Candidat
   // through to the agent chain unchanged.
   let rawDiscovered: Array<Omit<JobPosting, 'id' | 'userId' | 'discoveredAt'>> = [];
   let provider = 'mock';
+  let rawScanned = 0;
   let boardTargets = resolveDiscoveryTargets({ companies: options.companies, keywords: options.keywords });
-  let usedDefaultBoards = false;
   if (!boardTargets.length && !options.companies?.length) {
     // No explicit companies and no board-name keyword: scan the curated
     // default boards so the run is grounded in live postings.
     boardTargets = parseBoardTargets(DEFAULT_BOARD_TARGETS);
-    usedDefaultBoards = true;
   }
   if (boardTargets.length) {
     await markStage(userId, jobId, 'running', 20, `Checking ${boardTargets.length} live job board(s)…`);
     const scan = await scanBoards(boardTargets);
     const okBoards = scan.reports.filter((b) => b.status === 'ok');
+    rawScanned = scan.jobs.length;
     console.log(`[discovery] boards: ${scan.reports.map((b) => `${b.target}=${b.status}/${b.count}`).join(', ') || 'none'}`);
-    const keywordRows = filterBoardJobsByKeywords(scan.jobs, options.keywords);
-    // A default-market scan filtered down to nothing by keywords would hide
-    // real openings behind an empty result — for default boards, keep the
-    // unfiltered rows (still scored per-profile below). Explicit company
-    // scans keep the strict keyword behavior.
-    const rows = (keywordRows.length || !usedDefaultBoards) ? keywordRows : scan.jobs;
+    // Relevance gate: keep postings that match the candidate's role family or
+    // at least two of their skills, then rank by fit and cap the batch. Without
+    // this, one incidental skill mention made sales/accounting roles from a 5k
+    // posting board look like "matches".
+    const rows = selectBoardJobsForProfile(scan.jobs, profile, options.keywords);
     if (rows.length) {
-      rawDiscovered = rows.map((r) => {
-        const fit = scoreBoardJob(r, profile);
+      rawDiscovered = rows.map(({ job: r, ...fit }) => {
         return {
           company: r.company,
           title: r.title,
@@ -304,6 +302,16 @@ async function executeDiscovery(userId: string, jobId: string, profile: Candidat
     console.warn('[discovery] pool write skipped:', poolErr);
   }
 
+  // Honour the "Remote only" toggle. The flag was stored on saved searches but
+  // never actually applied to a run, so a remote-only request still returned
+  // on-site postings.
+  let droppedRemoteCount = 0;
+  if (options.remoteOnly) {
+    const beforeRemote = rawDiscovered.length;
+    rawDiscovered = rawDiscovered.filter((j) => (j.remoteType || '').toLowerCase() === 'remote');
+    droppedRemoteCount = beforeRemote - rawDiscovered.length;
+  }
+
   // Enforce 1: STRICT 45-DAY FRESHNESS RULE (see filterStaleJobs)
   // Enforce 2: STRICT CURRENT/LAST EMPLOYER EXCLUSION RULE (see filterConflictJobs)
   const freshJobs = filterStaleJobs(rawDiscovered);
@@ -321,11 +329,17 @@ async function executeDiscovery(userId: string, jobId: string, profile: Candidat
   // of the profile's home market. When the kickoff has no location, the
   // parsed profile location governs ("an explicit 'India' run must guard
   // like an India profile" — same rule, symmetric).
-  const { kept: locatedJobs, dropped: droppedLocationCount } = filterLocationJobs(
-    eligibleJobs, options.location || profile.location || '', profile.targetLocations || [],
-  );
+  //
+  // A bare "Remote"/"Anywhere" is not a country: treating it as one made the
+  // guard a no-op while the UI showed it as the active market. Unspecified
+  // markets now skip the country rule entirely instead of pretending.
+  const market = (options.location || profile.location || '').trim();
+  const marketUnspecified = !market || /^(remote|anywhere|any)$/i.test(market);
+  const { kept: locatedJobs, dropped: droppedLocationCount } = marketUnspecified
+    ? { kept: eligibleJobs, dropped: 0 }
+    : filterLocationJobs(eligibleJobs, market, profile.targetLocations || []);
   if (droppedLocationCount > 0) {
-    await markStage(userId, jobId, 'running', 80, `Location policy: ${droppedLocationCount} beyond preferred region`);
+    await markStage(userId, jobId, 'running', 80, `Location policy: ${droppedLocationCount} beyond ${market}`);
   }
 
   // Enforce 4: experience demand guard.
@@ -357,13 +371,15 @@ async function executeDiscovery(userId: string, jobId: string, profile: Candidat
     timestamp: new Date().toISOString(),
     category: 'discovery',
     action: 'AGENT_DISCOVERY_COMPLETED',
-    details: `Agent scanned portals. Stored ${newJobs.length} active matching jobs. Filtered out ${droppedStaleCount} stale jobs (>45 days), intercepted ${droppedConflictCount} current employer openings, and ${droppedLocationCount} postings outside the preferred region (Remote-only kept).`,
+    details: `Agent scanned portals. Stored ${newJobs.length} active matching jobs. Filtered out ${droppedStaleCount} stale jobs (>45 days), intercepted ${droppedConflictCount} current employer openings, ${droppedLocationCount} postings outside ${marketUnspecified ? 'the (unset) region' : market}${droppedRemoteCount ? `, and ${droppedRemoteCount} non-remote postings` : ''}.`,
     severity: 'success',
     metadata: {
       keywords: options.keywords || profile.targetRoles,
+      rawScanned,
       staleFiltered: droppedStaleCount,
       conflictsBlocked: droppedConflictCount,
       locationFiltered: droppedLocationCount,
+      remoteFiltered: droppedRemoteCount,
     },
   });
 
@@ -380,8 +396,11 @@ async function executeDiscovery(userId: string, jobId: string, profile: Candidat
     message: `Discovered ${newJobs.length} qualified roles. 45-day freshness verified. Conflict-of-interest check applied.`,
     details: [
       ...newJobs.map((j) => `${j.company}: ${j.title} (${j.matchScore}% fit, Posted ${j.postedDaysAgo}d ago)`),
+      ...(rawScanned ? [`Scanned ${rawScanned} live postings from public boards`] : []),
       ...(droppedStaleCount > 0 ? [`Discarded ${droppedStaleCount} postings older than 45 days`] : []),
       ...(droppedConflictCount > 0 ? [`Blocked ${droppedConflictCount} postings matching current employer/exclusions`] : []),
+      ...(droppedLocationCount > 0 ? [`Dropped ${droppedLocationCount} postings outside ${market}`] : []),
+      ...(droppedRemoteCount > 0 ? [`Dropped ${droppedRemoteCount} non-remote postings (remote-only run)`] : []),
       provider.startsWith('boards:')
         ? `Job source: ${provider} — live ATS boards, no agent quota used`
         : `AI tier: ${provider}${provider !== 'gemini-3.8-flash' ? ' — primary Gemini quota/busy, degraded per fallback chain' : ''}`,
@@ -391,8 +410,11 @@ async function executeDiscovery(userId: string, jobId: string, profile: Candidat
   return {
     result: {
       jobsFound: newJobs.length,
+      rawJobsScanned: rawScanned,
       staleJobsFiltered: droppedStaleCount,
       conflictJobsBlocked: droppedConflictCount,
+      locationJobsFiltered: droppedLocationCount || undefined,
+      remoteJobsFiltered: droppedRemoteCount || undefined,
       experienceFiltered: droppedExperienceCount > 0 ? droppedExperienceCount : undefined,
     },
     jobIds: newJobs.map(j => j.id),
@@ -450,8 +472,11 @@ export function startDiscovery(userId: string, options: DiscoveryOptions): { job
 
       const result: DiscoveryJobResult = {
         jobsFound: adapted.jobs.length,
+        rawJobsScanned: poolEntry.jobs.length,
         staleJobsFiltered: adapted.droppedStale,
         conflictJobsBlocked: adapted.droppedConflict,
+        locationJobsFiltered: adapted.droppedLocation || undefined,
+        remoteJobsFiltered: adapted.droppedRemote || undefined,
         experienceFiltered: adapted.droppedExperience > 0 ? adapted.droppedExperience : undefined,
       };
       const job: DiscoveryJob = {
@@ -480,7 +505,8 @@ export function startDiscovery(userId: string, options: DiscoveryOptions): { job
         message: `Served ${adapted.jobs.length} qualified roles from the shared discovery pool (shared scan, zero extra agent quota).`,
         details: [
           ...adapted.jobs.map((j) => `${j.company}: ${j.title} (${j.matchScore}% fit, Posted ${j.postedDaysAgo}d ago)`),
-          ...(adapted.droppedLocation > 0 ? [`Location policy: ${adapted.droppedLocation} postings outside preferred region (Remote-only kept)`] : []),
+          ...(adapted.droppedLocation > 0 ? [`Location policy: ${adapted.droppedLocation} postings outside the requested market`] : []),
+          ...(adapted.droppedRemote > 0 ? [`Remote-only run: ${adapted.droppedRemote} non-remote postings hidden`] : []),
           `Pool age: ${Math.max(0, Math.round((Date.now() - new Date(poolEntry.fetchedAt).getTime()) / 3_600_000))}h since the market scan.`,
         ],
       });
@@ -645,7 +671,7 @@ export function adaptPoolJobsForUser(
   entry: Pick<DiscoveryPoolEntry, 'jobs' | 'fetchedAt'>,
   profile: CandidateProfile,
   options: DiscoveryOptions,
-): { jobs: JobPosting[]; droppedStale: number; droppedConflict: number; droppedLocation: number; droppedExperience: number; droppedScore: number } | null {
+): { jobs: JobPosting[]; droppedStale: number; droppedConflict: number; droppedLocation: number; droppedRemote: number; droppedExperience: number; droppedScore: number } | null {
   const now = Date.now();
   // Per-job aging beats entry-wide aging: incremental sweeps add fresh jobs to
   // an old pool without touching the historical postings' fetch dates.
@@ -664,12 +690,20 @@ export function adaptPoolJobsForUser(
   const nonConflict = filterConflictJobs(fresh, excluded);
   const droppedConflict = fresh.length - nonConflict.length;
 
+  // Remote-only is a per-user rule even when the pool was scanned for everyone.
+  const remoteScoped = options.remoteOnly
+    ? nonConflict.filter((j) => (String((j as { remoteType?: string }).remoteType || '').toLowerCase() === 'remote'))
+    : nonConflict;
+  const droppedRemote = nonConflict.length - remoteScoped.length;
+
   // Enforce 3: preferred-location (same country, target locations, or Remote).
   // Same rule as the fresh path: the kickoff location is a market signal
-  // when the parsed profile has none.
-  const { kept: located, dropped: droppedLocation } = filterLocationJobs(
-    nonConflict, profile.location || options.location || '', profile.targetLocations || [],
-  );
+  // when the parsed profile has none, and a bare "Remote" carries no country.
+  const market = (options.location || profile.location || '').trim();
+  const marketUnspecified = !market || /^(remote|anywhere|any)$/i.test(market);
+  const { kept: located, dropped: droppedLocation } = marketUnspecified
+    ? { kept: remoteScoped, dropped: 0 }
+    : filterLocationJobs(remoteScoped, market, profile.targetLocations || []);
 
   // Enforce 4: experience demand vs the candidate's years.
   const { kept: experienceMatched, dropped: droppedExperience } = filterExperienceJobs(
@@ -696,7 +730,7 @@ export function adaptPoolJobsForUser(
     fitRationale: t.fitRationale || '',
   }));
 
-  return { jobs, droppedStale, droppedConflict, droppedLocation, droppedExperience, droppedScore };
+  return { jobs, droppedStale, droppedConflict, droppedLocation, droppedRemote, droppedExperience, droppedScore };
 }
 
 /** Store / refresh a pool template from a raw scan (called on every fresh run). */

@@ -70,6 +70,8 @@ export interface ResumeDocument {
     phone: string;
     headline: string;
     summary: string;
+    /** City/country stated on the CV, used to pre-fill the search market. */
+    location?: string;
     currentEmployer?: string;
     skills: string[];
     skillCategories: { category: string; items: string[] }[];

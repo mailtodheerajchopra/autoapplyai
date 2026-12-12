@@ -3,9 +3,9 @@ import {
   parseBoardTargets, resolveDiscoveryTargets, stripHtml, clampDescription, daysSince,
   normalizeGreenhouseRow, normalizeLeverRow, normalizeAshbyRow,
   normalizeSmartRecruitersRow, normalizeWorkableRow, normalizeRecruiteeRow,
-  scanBoards, filterBoardJobsByKeywords, scoreBoardJob, WELL_KNOWN_BOARDS,
+  scanBoards, filterBoardJobsByKeywords, scoreBoardJob, selectBoardJobsForProfile, WELL_KNOWN_BOARDS,
 } from '../server/boards.js';
-import type { BoardTarget } from '../server/boards.js';
+import type { BoardTarget, RawBoardJob } from '../server/boards.js';
 
 const NOW = Date.parse('2026-11-07T12:00:00Z');
 
@@ -386,5 +386,79 @@ describe('keyword filter + scoring', () => {
     expect(s.matchingSkills.map((x) => x.toLowerCase())).toEqual(['k8s', 'cloud']);
     expect(s.matchScore).toBe(57); // 35 + 2 skill hits × 11
     expect(s.fitRationale).toContain('ashby'); // jobs[0] came from the Ashby normalizer
+  });
+});
+
+describe('selectBoardJobsForProfile — relevance gate', () => {
+  const mk = (over: Partial<RawBoardJob> & { title: string }): RawBoardJob => ({
+    company: 'Acme',
+    location: 'Remote',
+    remoteType: 'Remote',
+    employmentType: 'Full-time',
+    sourceUrl: 'https://example.com/job',
+    description: '',
+    postedDate: '2026-11-01T00:00:00Z',
+    postedDaysAgo: 3,
+    ats: 'greenhouse',
+    dedupeKey: `greenhouse:acme:${over.title}`,
+    ...over,
+  });
+
+  const profile = {
+    primarySkills: ['React', 'TypeScript', 'Node.js'],
+    skills: [{ items: ['PostgreSQL', 'AWS'] }],
+    targetRoles: ['Frontend Engineer', 'Full Stack Engineer'],
+  };
+
+  it('keeps role-matched titles and drops unrelated board noise', () => {
+    const rows = selectBoardJobsForProfile([
+      mk({ title: 'Senior Frontend Engineer', description: 'react typescript' }),
+      mk({ title: 'Account Executive (future opportunities)', description: 'sales quota' }),
+      mk({ title: 'Senior Accountant', description: 'ledger reconciliation' }),
+      mk({ title: 'Full Stack Engineer', description: 'node postgresql' }),
+    ], profile);
+
+    expect(rows.map((r) => r.job.title)).toEqual([
+      'Senior Frontend Engineer',
+      'Full Stack Engineer',
+    ]);
+  });
+
+  it('keeps postings with no title hit when at least two candidate skills appear', () => {
+    const rows = selectBoardJobsForProfile([
+      mk({ title: 'Platform Developer', description: 'We use React and TypeScript daily.' }),
+      mk({ title: 'Warehouse Associate', description: 'Forklift experience preferred.' }),
+    ], profile);
+
+    expect(rows.map((r) => r.job.title)).toEqual(['Platform Developer']);
+  });
+
+  it('ranks by fit and caps the batch', () => {
+    const jobs = Array.from({ length: 8 }, (_, i) =>
+      mk({ title: `Frontend Engineer ${i}`, description: i < 3 ? 'react typescript node' : 'react' }),
+    );
+    const rows = selectBoardJobsForProfile(jobs, profile, undefined, 5);
+
+    expect(rows).toHaveLength(5);
+    // Two skill hits in the first three should outrank single-hit rows.
+    expect(rows[0].matchScore).toBeGreaterThanOrEqual(rows[rows.length - 1].matchScore);
+  });
+
+  it('honours explicit search keywords over profile roles', () => {
+    const rows = selectBoardJobsForProfile([
+      mk({ title: 'Data Engineer', description: 'spark' }),
+      mk({ title: 'Frontend Engineer', description: 'react' }),
+    ], profile, ['data engineer']);
+
+    expect(rows.map((r) => r.job.title)).toEqual(['Data Engineer']);
+  });
+
+  it('falls back to the ranked full scan rather than an empty market', () => {
+    const rows = selectBoardJobsForProfile([
+      mk({ title: 'Account Executive', description: 'quota' }),
+      mk({ title: 'Accountant', description: 'ledger' }),
+    ], { primarySkills: [], skills: [], targetRoles: ['Quantum Chef'] });
+
+    expect(rows).toHaveLength(2);
   });
 });

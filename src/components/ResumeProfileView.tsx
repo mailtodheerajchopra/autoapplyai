@@ -345,75 +345,126 @@ Principal DevOps & Cloud Infrastructure Engineer with 9+ years experience archit
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold text-white flex items-center gap-2">
               <Upload className="w-4 h-4 text-indigo-400" />
-              Upload Resume (PDF, DOCX, Markdown, Text)
+              {resumes.length > 0 ? 'Resume & CV' : 'Upload Resume (PDF, DOCX, Markdown, Text)'}
             </h2>
             <span className="text-xs text-slate-400">Multi-format ATS Parser</span>
           </div>
 
-          <label
-            className={`border-2 border-dashed border-slate-700 hover:border-indigo-500 rounded-xl p-8 flex flex-col items-center justify-center text-center cursor-pointer transition-colors bg-slate-950/50 ${
-              isParsing ? 'opacity-90 pointer-events-none' : ''
-            }`}
-          >
-            <input
-              type="file"
-              accept=".pdf,.docx,.md,.txt,text/markdown,text/plain"
-              onChange={handleFileUpload}
-              className="hidden"
-            />
-            {isParsing ? (
-              <div className="space-y-3 w-full max-w-sm mx-auto">
-                <div className="w-8 h-8 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin mx-auto" />
-                <div>
-                  <p className="text-xs font-semibold text-indigo-300">
-                    {parsingStage || 'Parsing Resume...'}
-                  </p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
-                    Extracting skills, current employer, and experience
-                  </p>
-                </div>
-                {/* Visual Progress Bar */}
-                <div className="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
-                  <div
-                    className="bg-indigo-500 h-1.5 transition-all duration-300 rounded-full"
-                    style={{ width: `${parseProgress}%` }}
-                  />
-                </div>
-                <span className="text-[10px] font-mono text-slate-400">{parseProgress}%</span>
-              </div>
-            ) : (
-              <div className="space-y-2">
-                <FileText className="w-8 h-8 text-indigo-400 mx-auto" />
-                <p className="text-sm font-semibold text-white">
-                  Click to browse or drop resume file here
-                </p>
-                <p className="text-xs text-slate-400">
-                  Supported formats: PDF, DOCX (Word), Markdown (.md), Plain Text (.txt)
-                </p>
-              </div>
-            )}
-          </label>
+          {resumes.length === 0 ? (
+            <>
+              <label
+                className={`border-2 border-dashed border-slate-700 hover:border-indigo-500 rounded-xl p-8 flex flex-col items-center justify-center text-center cursor-pointer transition-colors bg-slate-950/50 ${
+                  isParsing ? 'opacity-90 pointer-events-none' : ''
+                }`}
+              >
+                <input
+                  type="file"
+                  accept=".pdf,.docx,.md,.txt,text/markdown,text/plain"
+                  onChange={handleFileUpload}
+                  className="hidden"
+                />
+                {isParsing ? (
+                  <div className="space-y-3 w-full max-w-sm mx-auto">
+                    <div className="w-8 h-8 border-2 border-indigo-400 border-t-transparent rounded-full animate-spin mx-auto" />
+                    <div>
+                      <p className="text-xs font-semibold text-indigo-300">
+                        {parsingStage || 'Parsing Resume...'}
+                      </p>
+                      <p className="text-[11px] text-slate-400 mt-0.5">
+                        Extracting skills, current employer, and experience
+                      </p>
+                    </div>
+                    {/* Visual Progress Bar */}
+                    <div className="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
+                      <div
+                        className="bg-indigo-500 h-1.5 transition-all duration-300 rounded-full"
+                        style={{ width: `${parseProgress}%` }}
+                      />
+                    </div>
+                    <span className="text-[10px] font-mono text-slate-400">{parseProgress}%</span>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <FileText className="w-8 h-8 text-indigo-400 mx-auto" />
+                    <p className="text-sm font-semibold text-white">
+                      Click to browse or drop resume file here
+                    </p>
+                    <p className="text-xs text-slate-400">
+                      Supported formats: PDF, DOCX (Word), Markdown (.md), Plain Text (.txt)
+                    </p>
+                  </div>
+                )}
+              </label>
 
-          {/* Quick Pre-load sample buttons */}
-          <div className="pt-2 border-t border-slate-800 flex items-center justify-between flex-wrap gap-2 text-xs">
-            <span className="text-slate-400">Or test with ready sample resume:</span>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => handleLoadSampleResume('senior_fullstack')}
-                disabled={isParsing}
-                className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs transition-colors"
-              >
-                Full-Stack Senior Engineer (.md)
-              </button>
-              <button
-                onClick={() => handleLoadSampleResume('devops_cloud')}
-                disabled={isParsing}
-                className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs transition-colors"
-              >
-                Cloud & DevOps Architect (.md)
-              </button>
+              {/* Quick Pre-load sample buttons */}
+              <div className="pt-2 border-t border-slate-800 flex items-center justify-between flex-wrap gap-2 text-xs">
+                <span className="text-slate-400">Or test with ready sample resume:</span>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => handleLoadSampleResume('senior_fullstack')}
+                    disabled={isParsing}
+                    className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs transition-colors"
+                  >
+                    Full-Stack Senior Engineer (.md)
+                  </button>
+                  <button
+                    onClick={() => handleLoadSampleResume('devops_cloud')}
+                    disabled={isParsing}
+                    className="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs transition-colors"
+                  >
+                    Cloud & DevOps Architect (.md)
+                  </button>
+                </div>
+              </div>
+            </>
+          ) : (
+            <div className="space-y-3">
+              <div className="rounded-xl border border-slate-800 bg-slate-950/50 p-4 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20 shrink-0">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-white truncate">
+                      CV on file — {resumes[0].fileName}
+                    </p>
+                    <p className="text-[11px] text-slate-400">
+                      Your parsed skills drive discovery. Replace it only if your resume changed.
+                    </p>
+                  </div>
+                </div>
+                <label
+                  className={`h-9 px-3 rounded-lg border border-slate-700 hover:border-indigo-500 bg-slate-900 text-xs font-medium text-slate-200 flex items-center gap-2 cursor-pointer shrink-0 transition-colors ${
+                    isParsing ? 'opacity-90 pointer-events-none' : ''
+                  }`}
+                >
+                  <input
+                    type="file"
+                    accept=".pdf,.docx,.md,.txt,text/markdown,text/plain"
+                    onChange={handleFileUpload}
+                    className="hidden"
+                  />
+                  <Upload className="w-3.5 h-3.5 text-indigo-400" />
+                  <span>Upload new CV</span>
+                </label>
+              </div>
+
+              {isParsing && (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="text-indigo-300">{parsingStage || 'Parsing Resume...'}</span>
+                    <span className="font-mono text-slate-400">{parseProgress}%</span>
+                  </div>
+                  <div className="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
+                    <div
+                      className="bg-indigo-500 h-1.5 transition-all duration-300 rounded-full"
+                      style={{ width: `${parseProgress}%` }}
+                    />
+                  </div>
+                </div>
+              )}
             </div>
-          </div>
+          )}
         </div>
 
         {/* Uploaded Documents List */}

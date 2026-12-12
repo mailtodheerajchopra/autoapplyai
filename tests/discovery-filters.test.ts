@@ -54,6 +54,49 @@ describe('DiscoveryPool — user-side serve filters', () => {
     expect(j!.jobs.map((x) => x.company)).toEqual(['B']);
   });
 
+  it('applies the Remote only toggle to pooled postings', () => {
+    const now = new Date().toISOString();
+    const j = adaptPoolJobsForUser(
+      entry([
+        { company: 'Remote Co', location: 'Remote', remoteType: 'Remote', matchScore: 80, postedDaysAgo: 3 },
+        { company: 'Onsite Co', location: 'Bengaluru, India', remoteType: 'On-site', matchScore: 90, postedDaysAgo: 3 },
+      ], now),
+      mkProfile({ location: 'India' }),
+      { remoteOnly: true },
+    );
+    expect(j!.jobs.map((x) => x.company)).toEqual(['Remote Co']);
+    expect(j!.droppedRemote).toBe(1);
+  });
+
+  it('treats a bare "Remote" market as unspecified instead of another country', () => {
+    const now = new Date().toISOString();
+    const j = adaptPoolJobsForUser(
+      entry([
+        { company: 'Berlin Co', location: 'Berlin, Germany', remoteType: 'On-site', matchScore: 80, postedDaysAgo: 3 },
+        { company: 'Remote Co', location: 'Remote', remoteType: 'Remote', matchScore: 80, postedDaysAgo: 3 },
+      ], now),
+      mkProfile({ location: 'India' }),
+      { location: 'Remote' },
+    );
+    expect(j!.jobs.map((x) => x.company).sort()).toEqual(['Berlin Co', 'Remote Co']);
+    expect(j!.droppedLocation).toBe(0);
+  });
+
+  it('honours an explicit India market in the pool path', () => {
+    const now = new Date().toISOString();
+    const j = adaptPoolJobsForUser(
+      entry([
+        { company: 'India Co', location: 'Pune, India', remoteType: 'On-site', matchScore: 80, postedDaysAgo: 3 },
+        { company: 'Germany Co', location: 'Munich, Germany', remoteType: 'On-site', matchScore: 90, postedDaysAgo: 3 },
+        { company: 'Remote Co', location: 'Remote', remoteType: 'Remote', matchScore: 70, postedDaysAgo: 3 },
+      ], now),
+      mkProfile({ location: '' }),
+      { location: 'India' },
+    );
+    expect(j!.jobs.map((x) => x.company).sort()).toEqual(['India Co', 'Remote Co']);
+    expect(j!.droppedLocation).toBe(1);
+  });
+
   it('returns null when nothing survives, so the caller can run fresh', () => {
     const j = adaptPoolJobsForUser(
       entry([{ company: 'Old', matchScore: 10, postedDaysAgo: 400 }], new Date().toISOString()),
