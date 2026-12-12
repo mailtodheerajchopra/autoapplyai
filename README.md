@@ -7,7 +7,7 @@
 
 > **Live: [https://www.applymatica.com](https://www.applymatica.com)** — production on Vercel (Hobby, $0/mo).
 
-![Discovery onboarding — CV gate before the agent activates](docs/screenshots/discovery-onboarding.jpg)
+![ApplyMatica — prepare Workday applications in seconds, you press Submit](public/og-applymatica.png)
 
 ## Tech stack
 

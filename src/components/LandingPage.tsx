@@ -318,6 +318,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth, onTryDemo,
           <div className="flex items-center gap-4">
             <a href="/privacy" className="hover:text-slate-300 transition-colors">Privacy Policy</a>
             <a href="/terms" className="hover:text-slate-300 transition-colors">Terms of Service</a>
+            <a href="/blog/scanning-ats" className="hover:text-slate-300 transition-colors">Engineering blog</a>
             <a
               href="https://github.com/mailtodheerajchopra/autoapplyai/tree/main/extension"
               target="_blank"

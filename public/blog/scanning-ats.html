@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Scanning six ATS APIs for free, with zero AI quota — ApplyMatica</title>
+  <meta name="description" content="How ApplyMatica discovers real job postings from six public ATS APIs without a scraper, an API key, or a single model call — and why failure is treated as data." />
+  <link rel="canonical" href="https://www.applymatica.com/blog/scanning-ats" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta property="og:title" content="Scanning six ATS APIs for free, with zero AI quota" />
+  <meta property="og:description" content="Engineering notes from building ApplyMatica's job-discovery tier: public JSON boards, bounded fetches, and a shared scan pool." />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://www.applymatica.com/blog/scanning-ats" />
+  <meta property="og:image" content="https://www.applymatica.com/og-applymatica.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: #020617; color: #cbd5e1;
+      font: 17px/1.72 "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: #a5b4fc; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .wrap { max-width: 760px; margin: 0 auto; padding: 0 24px; }
+    header { border-bottom: 1px solid #0f172a; background: rgba(2,6,23,.85); }
+    header .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; color: #f8fafc; font-size: 15px; }
+    .brand svg { width: 104px; height: 26px; }
+    .back { font-size: 13px; color: #94a3b8; }
+    .back:hover { color: #e2e8f0; text-decoration: none; }
+    article { padding: 56px 0 24px; }
+    .eyebrow {
+      font-size: 11px; letter-spacing: .16em; text-transform: uppercase;
+      color: #818cf8; font-weight: 700; margin: 0 0 14px;
+    }
+    h1 { font-size: clamp(30px, 5vw, 44px); line-height: 1.15; letter-spacing: -.02em; color: #f8fafc; margin: 0 0 18px; }
+    .lede { font-size: 19px; color: #94a3b8; margin: 0 0 10px; }
+    .meta { font-size: 13px; color: #64748b; margin: 0 0 40px; }
+    h2 { font-size: 23px; color: #f1f5f9; margin: 44px 0 12px; letter-spacing: -.01em; }
+    h3 { font-size: 17px; color: #e2e8f0; margin: 28px 0 8px; }
+    p { margin: 0 0 18px; }
+    ul, ol { margin: 0 0 18px; padding-left: 22px; }
+    li { margin: 0 0 8px; }
+    strong { color: #e2e8f0; }
+    code { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: .88em; background: #0b1220; border: 1px solid #1e293b; border-radius: 5px; padding: 1px 5px; color: #c7d2fe; }
+    pre {
+      font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 13.5px; line-height: 1.62;
+      background: #060d1b; border: 1px solid #1e293b; border-radius: 10px;
+      padding: 18px 20px; overflow-x: auto; margin: 0 0 22px; color: #cbd5e1;
+    }
+    pre code { background: none; border: 0; padding: 0; color: inherit; font-size: inherit; }
+    .tablewrap { overflow-x: auto; margin: 0 0 22px; }
+    table { border-collapse: collapse; width: 100%; font-size: 14px; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #1e293b; vertical-align: top; }
+    th { color: #94a3b8; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+    td code { white-space: nowrap; }
+    blockquote {
+      margin: 0 0 22px; padding: 2px 0 2px 18px; border-left: 3px solid #4f46e5;
+      color: #cbd5e1; font-style: italic;
+    }
+    .cta {
+      margin: 44px 0 8px; padding: 24px 26px; border-radius: 14px;
+      background: linear-gradient(140deg, rgba(49,46,129,.35), rgba(6,78,59,.18));
+      border: 1px solid rgba(99,102,241,.35);
+    }
+    .cta h2 { margin: 0 0 6px; font-size: 19px; }
+    .cta p { margin: 0 0 16px; font-size: 15px; color: #94a3b8; }
+    .btn {
+      display: inline-block; background: #4f46e5; color: #fff; font-weight: 600; font-size: 14px;
+      padding: 10px 16px; border-radius: 8px;
+    }
+    .btn:hover { background: #6366f1; text-decoration: none; }
+    .btn.ghost { background: transparent; border: 1px solid #334155; color: #e2e8f0; margin-left: 8px; }
+    .btn.ghost:hover { border-color: #64748b; background: transparent; }
+    footer { border-top: 1px solid #0f172a; margin-top: 40px; padding: 26px 0 44px; font-size: 13px; color: #64748b; }
+    footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 20px; justify-content: space-between; }
+    footer a { color: #94a3b8; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <a class="brand" href="/" aria-label="ApplyMatica home">
+        <svg viewBox="0 0 132 32" fill="none" aria-hidden="true">
+          <rect width="32" height="32" rx="9" fill="#4f46e5"/>
+          <path d="M16 7.4l1.86 4.9 4.9 1.86-4.9 1.86L16 20.92l-1.86-4.9-4.9-1.86 4.9-1.86L16 7.4z" fill="#fff"/>
+          <text x="42" y="22" fill="#f8fafc" font-family="Plus Jakarta Sans, sans-serif" font-size="15" font-weight="700">ApplyMatica</text>
+        </svg>
+      </a>
+      <a class="back" href="/">← Back to the app</a>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <article>
+      <p class="eyebrow">Engineering · discovery</p>
+      <h1>Scanning six ATS APIs for free, with zero AI quota</h1>
+      <p class="lede">Engineering notes from building ApplyMatica's job-discovery tier.</p>
+      <p class="meta">December 2026 · 6 min read</p>
+
+      <p>
+        Most job aggregators are either scrapers that break monthly or paid APIs that cost
+        more than a job seeker's budget. ApplyMatica needed real postings with real URLs, for
+        $0, and without inventing listings when a company's board is down.
+      </p>
+      <p>The discovery tier ended up as a two-stage pipeline:</p>
+      <ol>
+        <li><strong>Deterministic board scanning</strong> — public JSON endpoints, no key, no model.</li>
+        <li><strong>Optional AI enrichment</strong> — only for what the boards could not answer.</li>
+      </ol>
+      <p>
+        This post is about stage 1, because it carries most of the product's honesty
+        guarantees: every posting has a URL that a human can open.
+      </p>
+
+      <h2>The six public endpoints</h2>
+      <p>
+        Large employers publish their own openings for their own careers pages. That means
+        the data is public, structured, and — unlike scraping HTML — unlikely to change shape
+        every sprint.
+      </p>
+      <div class="tablewrap">
+        <table>
+          <thead>
+            <tr><th>ATS</th><th>Endpoint</th><th>Shape</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Greenhouse</td><td><code>boards-api.greenhouse.io/v1/boards/{token}/jobs</code></td><td><code>{ jobs: [...] }</code></td></tr>
+            <tr><td>Lever</td><td><code>api.lever.co/v0/postings/{token}</code></td><td><code>[...]</code></td></tr>
+            <tr><td>Ashby</td><td><code>api.ashbyhq.com/posting-api/job-board/{token}</code></td><td><code>{ jobs: [...] }</code></td></tr>
+            <tr><td>SmartRecruiters</td><td><code>api.smartrecruiters.com/v1/companies/{token}/postings</code></td><td><code>{ content: [...] }</code></td></tr>
+            <tr><td>Workable</td><td><code>apply.workable.com/api/v1/widget/accounts/{token}</code></td><td><code>{ jobs: [...] }</code></td></tr>
+            <tr><td>Recruitee</td><td><code>{token}.recruitee.com/api/offers/</code></td><td><code>{ offers: [...] }</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        Each has its own date semantics, salary shape and description encoding. The
+        normalizer's job is to produce one <code>RawBoardJob</code> with a stable dedupe key:
+      </p>
+      <pre><code>// `ats:token:id` is stable across scans; company+title catches cross-posting.
+const dedupeKey = `${ats}:${token}:${externalId}`;</code></pre>
+
+      <h2>Failure is data, not an exception</h2>
+      <p>
+        Public endpoints throttle, move and disappear. The scanner treats each target as an
+        independent probe and never fabricates results:
+      </p>
+      <pre><code>const res = await getJson(urlFor(ats, target.token), fetchImpl, timeoutMs);
+if (res.status === 'not_found') {
+  // Wrong token or the company moved ATS — try the next ATS for probes.
+  continue;
+}
+if (res.status === 'error') {
+  // Transient failure: record it, never invent jobs, keep scanning others.
+  reports.push({ target: target.label, ats, status: 'error', count: 0 });
+  break;
+}</code></pre>
+      <p>Every request is bounded by <code>AbortController</code>:</p>
+      <pre><code>const controller = new AbortController();
+const timer = setTimeout(() => controller.abort(), timeoutMs);
+try {
+  const res = await fetchImpl(url, { signal: controller.signal });
+  // ...
+} finally {
+  clearTimeout(timer);
+}</code></pre>
+      <p>
+        And the scan fans out in parallel. A sequential sweep of nine boards with an
+        8-second timeout can take 90 seconds; in parallel it costs roughly one slow request.
+        The shared result map is safe because mutations happen synchronously on a
+        single-threaded event loop.
+      </p>
+      <p>Two dedupe passes keep the feed clean:</p>
+      <ul>
+        <li>exact: <code>ats:token:id</code> (same posting seen twice in one scan)</li>
+        <li>fuzzy: <code>company|title</code> normalised to lowercase alphanumerics (same role
+          cross-posted to Lever and Greenhouse)</li>
+      </ul>
+
+      <h2>Zero-quota filtering and scoring</h2>
+      <p>
+        Only after the board scan do we touch the candidate's CV — and even then, most of the
+        work is deterministic.
+      </p>
+      <ol>
+        <li><strong>Keyword filter</strong> over title and description (word-boundary matching,
+          so "react" does not match "reactive").</li>
+        <li><strong>Skill-overlap score</strong> using the same normalizer as the AI path:
+          matching skills, missing skills, and a 0–100 fit score.</li>
+        <li><strong>Hard rules</strong>: postings older than 45 days are dropped; the
+          candidate's current employer is excluded; country/experience constraints apply.</li>
+        <li><strong>Optional AI enrichment</strong> for the rationale and the long tail, with a
+          timeout-bounded model chain (Gemini → Gemini-lite → Groq → mock).</li>
+      </ol>
+      <p>
+        That ordering matters. If the model quota is exhausted, discovery still returns real
+        postings — just with a deterministic rationale instead of a generated one. Users never
+        see an empty feed because a free tier ran out.
+      </p>
+
+      <h2>The shared pool: N users, one scan</h2>
+      <p>
+        Identical searches produce identical market scans. The discovery pool keys an entry on
+        the skills fingerprint plus filters:
+      </p>
+      <pre><code>poolKey = hash(skillContext, keywords, sources, location, remoteOnly, minScore)</code></pre>
+      <p>
+        The first user pays for the scan; later users with the same fingerprint are served
+        from the pool, with their personal freshness, conflict and location rules applied at
+        serve time. A cron sweep refreshes the most-requested entries with an incremental
+        2-day recency window, so new postings keep arriving without a per-user model call.
+      </p>
+      <p>
+        This is also where saved-search alerts come from: the sweep diffs the refreshed
+        postings against the entry's history, dedupes by <code>company|title</code>, and only
+        then notifies.
+      </p>
+
+      <h2>What I would do differently</h2>
+      <ul>
+        <li><strong>Normalize dates defensively.</strong> ATS feeds mix ISO strings, epoch
+          milliseconds and "posted 3 days ago". One shared <code>daysSince</code> helper with
+          tests beat six ad-hoc parsers.</li>
+        <li><strong>Cap detail enrichment.</strong> SmartRecruiters returns descriptions from a
+          second endpoint; fetching all of them is slow. Enriching only the top N per company
+          keeps a scan under a second while preserving enough text for scoring.</li>
+        <li><strong>Record scan reports.</strong> Returning per-board status
+          (<code>ok</code>, <code>not_found</code>, <code>error</code>) turned "why is this
+          company missing?" support questions into a single glance at the response.</li>
+      </ul>
+      <p>
+        The whole tier is dependency-free beyond <code>fetch</code>, runs on a free Vercel
+        function, and is covered by fixture-driven tests — including a board that times out and
+        a board that returns an empty list.
+      </p>
+
+      <div class="cta">
+        <h2>See it end to end</h2>
+        <p>
+          ApplyMatica scans those boards, scores the results against your CV, and prepares the
+          Workday form. You review every field and press Submit yourself — no auto-apply.
+        </p>
+        <a class="btn" href="/">Open ApplyMatica</a>
+        <a class="btn ghost" href="https://github.com/mailtodheerajchopra/autoapplyai/blob/main/server/boards.ts">Read the code</a>
+      </div>
+    </article>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>© 2026 ApplyMatica · Apache-2.0</span>
+      <span>
+        <a href="/">Home</a> ·
+        <a href="/privacy">Privacy</a> ·
+        <a href="https://github.com/mailtodheerajchopra/autoapplyai">GitHub</a>
+      </span>
+    </div>
+  </footer>
+</body>
+</html>

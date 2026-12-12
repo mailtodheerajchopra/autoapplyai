@@ -6,7 +6,8 @@ on:
   pull_request:
 
 jobs:
-  test:
+  # Name must match the branch-protection required check ("build").
+  build:
     runs-on: ubuntu-latest
     steps:
       # v5 actions run on Node 24; v4 targeted the deprecated Node 20 runtime.

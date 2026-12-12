@@ -11,6 +11,7 @@
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/index" },
     { "source": "/health", "destination": "/api/index" },
+    { "source": "/blog/scanning-ats", "destination": "/blog/scanning-ats.html" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }
   ]
 }

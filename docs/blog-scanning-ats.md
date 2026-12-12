@@ -1,5 +1,8 @@
 # Scanning six ATS APIs for free, with zero AI quota
 
+*Published at <https://www.applymatica.com/blog/scanning-ats> — this file is the source
+copy; edit here, then port changes to `public/blog/scanning-ats.html`.*
+
 *Engineering notes from building ApplyMatica's job-discovery tier.*
 
 Most job aggregators are either scrapers that break monthly or paid APIs that
